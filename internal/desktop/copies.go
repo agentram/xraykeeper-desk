@@ -220,33 +220,45 @@ func (c *Copies) load() (copyRecord, error) {
 // save never leaves a half of a file: another Desk can read or write the same one. With aside the
 // present file gets that name, but only when the new one is complete.
 func (c *Copies) save(record copyRecord, aside string) error {
-	raw, err := json.MarshalIndent(record, "", "  ")
+	temporary, err := writeBeside(c.path, record)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(c.path), 0o700); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(c.path), filepath.Base(c.path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	_, err = temporary.Write(append(raw, '\n'))
-	err = errors.Join(err, temporary.Close())
-	if err == nil && aside != "" {
+	if aside != "" {
 		err = os.Rename(c.path, aside)
 	}
 	if err == nil {
-		if err = os.Rename(temporary.Name(), c.path); err != nil && aside != "" {
+		if err = os.Rename(temporary, c.path); err != nil && aside != "" {
 			_ = os.Rename(aside, c.path)
 		}
 	}
 	if err != nil {
-		_ = os.Remove(temporary.Name())
+		_ = os.Remove(temporary)
 		return err
 	}
 	c.unsaved = nil
 	return nil
+}
+
+// writeBeside writes settings to a new file next to path, which can then take its place at once.
+func writeBeside(path string, settings any) (string, error) {
+	raw, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", err
+	}
+	temporary, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return "", err
+	}
+	_, err = temporary.Write(append(raw, '\n'))
+	if err = errors.Join(err, temporary.Close()); err != nil {
+		_ = os.Remove(temporary.Name())
+		return "", err
+	}
+	return temporary.Name(), nil
 }
 
 // change saves a choice of the person. Settings that cannot be read stay next to the new ones.

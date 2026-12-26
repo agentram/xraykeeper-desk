@@ -44,6 +44,8 @@ type DeskService struct {
 	stopCopy  context.CancelFunc
 	restoring atomic.Bool
 	plans     plans
+	// releases is nil in tests, which must ask nobody.
+	releases *desktop.Releases
 }
 
 // newDeskService keeps the settings of copies in settingsDir, outside the workspace.
@@ -55,6 +57,9 @@ func (s *DeskService) ServiceStartup(ctx context.Context, _ application.ServiceO
 	s.ctx = ctx
 	s.copyCtx, s.stopCopy = context.WithCancel(ctx)
 	go s.copies.Watch(s.copyCtx, s.working)
+	if s.releases != nil {
+		go s.releases.Watch(s.copyCtx)
+	}
 	return nil
 }
 func (s *DeskService) ServiceShutdown() error {
@@ -280,7 +285,9 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
-	service := newDeskService(cfg, filepath.Join(settings, "XrayKeeper Desk"), systemKeychain{})
+	settings = filepath.Join(settings, "XrayKeeper Desk")
+	service := newDeskService(cfg, settings, systemKeychain{})
+	service.releases = desktop.NewReleases(deskVersion, settings, desktop.ReleaseAPI)
 	app := application.New(application.Options{
 		Name: "XrayKeeper Desk", Icon: icon, Description: "Local Xray fleet management",
 		Services: []application.Service{application.NewService(service)},

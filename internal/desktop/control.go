@@ -2,7 +2,10 @@ package desktop
 
 import (
 	"context"
+	"errors"
+
 	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/machine/protocol"
 	operations "xraykeeper/internal/operations/api"
 )
 
@@ -15,6 +18,33 @@ func (w *Worker) OperationPlan(ctx context.Context, r operations.Request) (opera
 	var v operations.Plan
 	e := w.call(ctx, "operations.plan", r, &v)
 	return v, e
+}
+
+// Review is a plan, or everything that is wrong with the list of people in the request.
+type Review struct {
+	Plan     *operations.Plan `json:"plan,omitempty"`
+	Code     string           `json:"code,omitempty"`
+	Problems []string         `json:"problems,omitempty"`
+}
+
+// OperationReview is OperationPlan that keeps the problems of a list apart from other failures.
+func (w *Worker) OperationReview(ctx context.Context, r operations.Request) (Review, error) {
+	plan, err := w.OperationPlan(ctx, r)
+	var refusal *protocol.Error
+	if errors.As(err, &refusal) && len(refusal.Details) > 0 {
+		return Review{Code: refusal.Code, Problems: refusal.Details}, nil
+	}
+	if err != nil {
+		return Review{}, err
+	}
+	return Review{Plan: &plan}, nil
+}
+
+// Groups lists the groups of people with their servers. The list of users says who is in them.
+func (w *Worker) Groups(ctx context.Context) ([]dto.Group, error) {
+	var v dto.GroupPage
+	e := w.call(ctx, "groups.list", struct{}{}, &v)
+	return v.Items, e
 }
 func (w *Worker) OperationStart(ctx context.Context, r operations.Start) (operations.Job, error) {
 	var v operations.Job

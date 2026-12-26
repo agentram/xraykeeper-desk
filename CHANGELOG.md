@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0
+
+Embeds Core 2.4.0. Nothing changes for people who are in no group. Update Desk and the command line on every
+computer together.
+
 ## 0.17.0
 
 Embeds Core 2.3.0. Nothing changes for a server until you turn a new connection method on. Update Desk and the

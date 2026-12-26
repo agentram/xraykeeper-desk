@@ -112,6 +112,10 @@ let people: Person[] = [
   { username: "olivia", used: 55, quota: 300, online: "helsinki" },
   { username: "sofia", used: 12, quota: 100, online: "paris" },
 ];
+// ?people=1000 fills the list up with made-up names, to see that it stays quick.
+const wanted = Math.min(5000, Number(new URLSearchParams(location.search).get("people")) || 0);
+for (let n = people.length + 1; n <= wanted; n++)
+  people.push({ username: `person-${String(n).padStart(4, "0")}`, used: n % 90, quota: n % 3 ? 300 : 100, disabled: n % 40 === 0, online: n % 5 ? undefined : "helsinki" });
 let checking = true;
 
 /** How the traffic of a person splits between the servers; the entry only passes it on. */

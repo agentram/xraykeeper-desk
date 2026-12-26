@@ -2733,3 +2733,7 @@ progress[data-level="warn"] {
   margin-top: 12px;
   font-size: 13px;
 }
+.desk-more {
+  display: block;
+  margin: 16px auto;
+}

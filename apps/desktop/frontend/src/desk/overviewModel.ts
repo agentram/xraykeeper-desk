@@ -1,7 +1,7 @@
 import type { Server, User } from "../api";
 import type { Job, Snapshot } from "./api";
 import { serverSignal } from "./haModel.ts";
-import { accessState, closestQuota, connectedState, isRecent } from "./model.ts";
+import { accessState, closestQuota, connectedState, isRecent, liveRows } from "./model.ts";
 import type { Tone } from "./model.ts";
 import { daysLeft } from "./usersModel.ts";
 
@@ -68,12 +68,6 @@ export interface Topology {
 const QUOTA_SHARE = 0.1;
 const EXPIRY_DAYS = 7;
 const DAY = 86_400_000;
-
-function liveRows(snapshot: Snapshot, username: string) {
-  return snapshot.servers
-    .flatMap((server) => server.users)
-    .filter((row) => row.username === username);
-}
 
 function signalOf(server: Server, snapshot: Snapshot) {
   const live = snapshot.running

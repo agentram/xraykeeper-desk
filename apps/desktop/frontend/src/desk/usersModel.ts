@@ -1,6 +1,6 @@
 import type { Server, User } from "../api";
-import type { Snapshot, UserLive } from "./api";
-import { accessState, closestQuota, connectedState, isRecent } from "./model.ts";
+import type { Snapshot } from "./api";
+import { accessState, closestQuota, connectedState, isRecent, liveRows } from "./model.ts";
 
 export type UserFilter = "all" | "online" | "attention" | "disabled";
 export const userFilters: UserFilter[] = ["all", "online", "attention", "disabled"];
@@ -8,12 +8,6 @@ export const userFilters: UserFilter[] = ["all", "online", "attention", "disable
 const QUOTA_SHARE = 0.1;
 const EXPIRY_DAYS = 7;
 const DAY = 86_400_000;
-
-export function liveRows(snapshot: Snapshot, username: string): UserLive[] {
-  return snapshot.servers
-    .flatMap((server) => server.users)
-    .filter((row) => row.username === username);
-}
 
 /** The filters a user belongs to besides "all". */
 export function userGroups(user: User, snapshot: Snapshot, now = Date.now()): Set<UserFilter> {

@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Server, User } from "../api";
 import type { Snapshot } from "./api";
 import type { Language } from "./strings";
 import { fill, messages, serverCount, usersCopy } from "./strings";
-import { accessState, bytes, closestQuota, connectedState, timestamp } from "./model";
+import { accessState, bytes, closestQuota, connectedState, liveRows, timestamp } from "./model";
 import { daysLeft, filterUsers, userFilters } from "./usersModel";
 import type { UserFilter } from "./usersModel";
 import { Signal, Empty } from "./primitives";
+
+/** Rows that are drawn at first, and with each step further down. */
+const PAGE = 100;
 
 export function Users({
   language,
@@ -25,6 +28,8 @@ export function Users({
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<UserFilter>("all");
+  const [shown, setShown] = useState(PAGE);
+  const more = useRef<HTMLButtonElement>(null);
   const t = messages(language);
   const u = usersCopy(language);
   const label: Record<UserFilter, string> = {
@@ -33,6 +38,15 @@ export function Users({
     attention: u.filterAttention,
     disabled: u.filterDisabled,
   };
+  // The rest of a long list is drawn when somebody scrolls to its end.
+  useEffect(() => {
+    if (!more.current) return;
+    const seen = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setShown((count) => count + PAGE);
+    }, { rootMargin: "600px" });
+    seen.observe(more.current);
+    return () => seen.disconnect();
+  });
   if (!users.length)
     return (
       <Empty
@@ -59,7 +73,10 @@ export function Users({
               key={name}
               className={filter === name ? "active" : ""}
               aria-pressed={filter === name}
-              onClick={() => setFilter(name)}
+              onClick={() => {
+                setFilter(name);
+                setShown(PAGE);
+              }}
             >
               {label[name]}
               <span>{counts[name]}</span>
@@ -71,7 +88,10 @@ export function Users({
           aria-label={t.search}
           placeholder={t.search}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setShown(PAGE);
+          }}
         />
         <span>
           {rows.length} / {users.length}
@@ -91,10 +111,8 @@ export function Users({
             </tr>
           </thead>
           <tbody>
-            {rows.map((user) => {
-              const live = snapshot.servers
-                .flatMap((server) => server.users)
-                .filter((row) => row.username === user.username);
+            {rows.slice(0, shown).map((user) => {
+              const live = liveRows(snapshot, user.username);
               const state = accessState(user, live, snapshot.running, snapshot.enabled);
               const online = connectedState(live, snapshot.running);
               const quota = closestQuota(live);
@@ -191,6 +209,9 @@ export function Users({
             })}
           </tbody>
         </table>
+        {rows.length > shown && (
+          <button ref={more} className="button desk-more" onClick={() => setShown(shown + PAGE)}>{u.showMore}</button>
+        )}
         {!rows.length && <p className="desk-panel-empty">{u.noMatches}</p>}
       </div>
     </section>

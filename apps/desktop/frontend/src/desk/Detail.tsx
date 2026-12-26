@@ -4,7 +4,7 @@ import { desk } from "./api";
 import type { Action, Job, Route, Snapshot, UserLive } from "./api";
 import type { Language } from "./strings";
 import { actionName, messages, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
-import { bytes, connectedState, isRecent, timestamp } from "./model";
+import { bytes, connectedState, isRecent, liveRows, timestamp } from "./model";
 import { ActionBrowser } from "./ActionBrowser";
 import { contextualActions } from "./actions";
 import { HighAvailability } from "./HighAvailability";
@@ -55,13 +55,7 @@ export function Detail({
   const ref = useRef<HTMLDialogElement>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [advanced, setAdvanced] = useState(false);
-  const rows = snapshot.servers
-    .flatMap((node) => node.users)
-    .filter(
-      (row) =>
-        (!user || row.username === user.username) &&
-        (!server || row.serverId === server.id),
-    );
+  const rows = user ? liveRows(snapshot, user.username) : lastReading?.users ?? [];
   useEffect(() => {
     ref.current?.showModal();
     return () => ref.current?.close();

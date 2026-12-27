@@ -199,6 +199,14 @@ func servePeople(t *testing.T, ctx context.Context, fixture string, cfg desktop.
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("GET /fixture/lets", func(w http.ResponseWriter, r *http.Request) {
+		lets, err := nodes.Lets(backup.Host, r.URL.Query().Get("name"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(lets)
+	})
 	mux.HandleFunc("GET /fixture/release-requests", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(asked.Load())
 	})

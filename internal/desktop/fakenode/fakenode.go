@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -286,6 +287,14 @@ func (n *Nodes) SetBroken(broken bool) error {
 		return err
 	}
 	return nil
+}
+
+// Lets tells whether the access rules that the node has let this person in.
+func (n *Nodes) Lets(host, username string) (bool, error) {
+	state, err := load(filepath.Join(n.state, host))
+	return slices.ContainsFunc(state.Policies, func(policy model.UserPolicy) bool {
+		return policy.Username == username && policy.Enabled
+	}), err
 }
 
 // SetDown decides whether the node answers at all.

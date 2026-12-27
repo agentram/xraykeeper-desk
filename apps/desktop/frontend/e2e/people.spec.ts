@@ -150,8 +150,8 @@ test("the date, the limit and the access of several people change at once", asyn
   dialog = page.getByRole("dialog", { name: "Traffic limit for 2 people" });
   await dialog.getByRole("button", { name: "100 GB" }).click();
   await review(dialog);
-  await expect(dialog.getByText("Nothing changes: everybody has this already.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+  await expect(dialog.getByText("The saved settings are the same already. Apply sends them to the servers again.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await dialog.getByRole("button", { name: "50 GB" }).click();
   await review(dialog);
@@ -169,6 +169,57 @@ test("the date, the limit and the access of several people change at once", asyn
   await expect(row(page, "anna")).not.toContainText("Access disabled");
 });
 
+test("a new end date turns access on again only for people who were chosen for it", async ({ page }) => {
+  await openUsers(page);
+  const pick = (name: string) => page.getByRole("checkbox", { name: `Select ${name}`, exact: true });
+  const disable = async () => {
+    await pick("anna").check();
+    await page.getByRole("button", { name: "Disable access" }).click();
+    await apply(page.getByRole("dialog", { name: "Disable access for 1 person" }));
+    await expect(row(page, "anna")).toContainText("Access disabled");
+  };
+  await disable();
+  await pick("anna").check();
+  await pick("boris").check();
+  await page.getByRole("button", { name: "Change end date" }).click();
+  let dialog = page.getByRole("dialog", { name: "Access end date for 1 person" });
+  await expect(dialog.getByText("Access is turned off now: anna. A new end date turns it on again.")).toBeVisible();
+  await dialog.getByLabel("Access ends").fill("2041-01-01");
+  await review(dialog);
+  await expect(dialog.getByText("Left out, because their access is turned off: anna.")).toBeVisible();
+  await apply(dialog);
+  await expect(row(page, "boris")).toContainText("2041-01-01");
+  await expect(row(page, "anna")).toContainText("Access disabled");
+  // Only the people of the change are no longer selected.
+  await expect(pick("anna")).toBeChecked();
+  await expect(pick("boris")).not.toBeChecked();
+
+  await page.getByRole("button", { name: "Change end date" }).click();
+  await expect(dialog.getByRole("button", { name: "Review changes" })).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Change these people too and turn their access on" }).check();
+  await review(dialog);
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Their access is off now and is turned on again: anna." })).toHaveClass("danger");
+  await apply(dialog);
+  await expect(row(page, "anna")).not.toContainText("Access disabled");
+
+  // The dialog for one person says it too.
+  await disable();
+  await page.getByRole("button", { name: "anna", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("dialog").getByRole("searchbox", { name: "Find an action" }).fill("user.expiry-set");
+  await page.getByRole("dialog").locator(".desk-action-list > button").click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=date]").fill("2042-01-01");
+  await dialog.locator("form button[type=submit]").click();
+  await expect(dialog.getByText("Access is turned off now: anna. A new end date turns it on again.")).toBeVisible();
+  const confirm = dialog.locator("footer button").last();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Yes, turn the access on again" }).check();
+  await expect(confirm).toBeEnabled();
+  await shot(page, "people-turned-on");
+  await dialog.locator("footer button").first().click();
+});
+
 test("a server that does not answer is finished from the same dialog", async ({ page }) => {
   await openUsers(page);
   await page.request.post("/fixture/down?on=true");
@@ -181,6 +232,67 @@ test("a server that does not answer is finished from the same dialog", async ({ 
   await page.request.post("/fixture/down?on=false");
   await dialog.getByRole("button", { name: "Continue after checking state" }).click();
   await expect(dialog.getByText("Done. The change is on the servers.")).toBeVisible({ timeout: 40_000 });
+});
+
+test("the same change is sent again to a server that did not answer the first time", async ({ page }) => {
+  const lets = async () => (await page.request.get("/fixture/lets?name=boris")).json();
+  await openUsers(page);
+  expect(await lets()).toBe(true);
+  await page.request.post("/fixture/down?on=true");
+  await page.getByRole("checkbox", { name: "Select boris", exact: true }).check();
+  await page.getByRole("button", { name: "Disable access" }).click();
+  const dialog = page.getByRole("dialog", { name: "Disable access for 1 person" });
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Continue after checking state" })).toBeVisible({ timeout: 40_000 });
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+  await page.request.post("/fixture/down?on=false");
+  // Saved here, but the server still lets this person in.
+  await expect(row(page, "boris")).toContainText("Access disabled");
+  expect(await lets()).toBe(true);
+  await page.getByRole("button", { name: "Disable access" }).click();
+  await expect(dialog.getByText("The saved settings are the same already. Apply sends them to the servers again.")).toBeVisible();
+  await apply(dialog);
+  expect(await lets()).toBe(false);
+});
+
+test("a form that is not complete is not checked, and nothing in it changes while Desk works", async ({ page }) => {
+  await openUsers(page);
+  await page.getByRole("button", { name: "Add a list" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add people from a list" });
+  const list = dialog.getByRole("textbox", { name: "List of people" });
+  const check = dialog.getByRole("button", { name: "Check the list" });
+  const file = (buffer: Buffer) => dialog.getByLabel("Choose a CSV file").setInputFiles({ name: "people.csv", mimeType: "text/csv", buffer });
+  await file(Buffer.from([0xc0, 0xed, 0xed, 0xe0]));
+  await expect(dialog.getByText("Save it in the spreadsheet as “CSV UTF-8”", { exact: false })).toBeVisible();
+  await expect(check).toBeDisabled();
+  await file(Buffer.from("\ufeffusername,expiry\r\nелена,2040-01-01\r\nfiona,\r\n", "utf16le"));
+  await expect(list).toHaveValue(/елена/);
+  await expect(check).toBeEnabled();
+  // The first part of a date is no date, and not "no end date" either.
+  const date = dialog.getByLabel("Access ends");
+  await date.focus();
+  await page.keyboard.type("12");
+  await expect(dialog.getByText("Choose a full date, or “No end date”.")).toBeVisible();
+  await expect(check).toBeDisabled();
+  await dialog.getByRole("button", { name: "No end date" }).click();
+  await expect(check).toBeEnabled();
+  await date.fill("2041-01-01");
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/wails/runtime", async (route) => {
+    if (route.request().postDataJSON()?.args?.methodName === "main.DeskService.OperationReview") await held;
+    await route.continue();
+  });
+  await check.click();
+  await expect(list).toBeDisabled();
+  await expect(date).toBeDisabled();
+  release();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "The last day with access is 2041-01-01." })).toBeVisible();
+  await expect(dialog.getByText("With an end date of their own in the list: 1 person.")).toBeVisible();
+  await expect(dialog.getByText("The limit is the default of each server.")).toBeVisible();
+  await shot(page, "people-own-values");
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
 });
 
 test("a thousand people come from a file, and the list stays quick", async ({ page }) => {
@@ -199,6 +311,36 @@ test("a thousand people come from a file, and the list stays quick", async ({ pa
   await expect(rows(page)).toHaveCount(100);
   await page.getByRole("searchbox", { name: "Search users" }).fill("person-0999");
   await expect(rows(page)).toHaveCount(1);
+});
+
+test("a server goes out of use after a yes for people who have no other", async ({ page }) => {
+  await openUsers(page);
+  await page.getByRole("button", { name: "Make a group" }).click();
+  let dialog = page.getByRole("dialog", { name: "New group" });
+  await dialog.getByRole("textbox", { name: "Name of the group" }).fill("Spare");
+  await dialog.getByRole("checkbox", { name: "Backup fixture" }).check();
+  await dialog.getByRole("searchbox", { name: "Find people" }).fill("anna");
+  await dialog.getByRole("checkbox", { name: "anna" }).check();
+  await review(dialog);
+  await dialog.getByRole("checkbox", { name: "Yes, take these servers away from these people" }).check();
+  await apply(dialog);
+
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Backup fixture", exact: true }) }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+  await dialog.getByRole("searchbox", { name: "Find an action" }).fill("server.disable");
+  await dialog.locator(".desk-action-list > button").click();
+  await dialog.locator("form button[type=submit]").click();
+  await expect(dialog.getByText("Left without any server: anna.", { exact: false })).toBeVisible();
+  const confirm = dialog.locator("footer button").last();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Yes, leave these people without a server" }).check();
+  await confirm.click();
+  await expect(dialog.getByText("Completed").first()).toBeVisible({ timeout: 40_000 });
+  await openUsers(page);
+  await page.getByRole("searchbox", { name: "Search users" }).fill("anna");
+  await expect(row(page, "anna")).toContainText("No server");
 });
 
 test("a newer version is a quiet note that can be turned off", async ({ page }) => {

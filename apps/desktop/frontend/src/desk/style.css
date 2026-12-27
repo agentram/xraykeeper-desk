@@ -2845,3 +2845,23 @@ progress[data-level="warn"] {
   flex: 1;
   overflow-wrap: anywhere;
 }
+/* The fields of a form, turned off together while Desk works. */
+.desk-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.desk-fields:empty {
+  display: none;
+}
+.desk-access-question {
+  padding: 0;
+}
+.desk-access-answer {
+  display: flex;
+  gap: 8px;
+}

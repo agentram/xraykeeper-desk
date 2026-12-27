@@ -19,7 +19,8 @@ export function GroupDialog({ kind, group, people = [], groups, servers, users, 
   groups: Group[];
   servers: Server[];
   users: User[];
-  onDone?: () => void;
+  /** Gets the people of the group. */
+  onDone?: (names: string[]) => void;
 }) {
   const { language } = frame;
   const c = peopleCopy(language);
@@ -67,7 +68,7 @@ export function GroupDialog({ kind, group, people = [], groups, servers, users, 
           {warning && <p>{warning}</p>}
         </>
       }
-      onDone={onDone}
+      onDone={() => onDone?.([...chosenPeople])}
     >
       <p>{kind === "rename" ? c.renameHint : c.groupsHint}</p>
       {(kind === "make" || kind === "rename") && (
@@ -80,9 +81,9 @@ export function GroupDialog({ kind, group, people = [], groups, servers, users, 
       {(kind === "make" || kind === "servers") && (
         <fieldset className="desk-choice">
           <legend>{c.chooseServers}</legend>
-          {groupServers(servers).map(({ server, follows }) => (
+          {groupServers(servers, before.servers).map(({ server, follows, behind }) => (
             <Choice key={server.id} name={server.name} chosen={chosenServers} onChange={setServers}
-              hint={follows.length ? fill(c.follows, { names: follows.map((item) => item.name).join(", ") }) : ""}
+              hint={behind.length ? fill(c.behind, { names: behind.map((item) => item.name).join(", ") }) : follows.length ? fill(c.follows, { names: follows.map((item) => item.name).join(", ") }) : ""}
               text={server.enabled ? server.name : fill(c.groupOff, { name: server.name })} />
           ))}
           {!chosenServers.size && <small>{c.emptyGroup}</small>}

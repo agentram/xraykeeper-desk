@@ -6,7 +6,7 @@ import type { Held } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
 import { AccessPreview } from "./AccessPreview";
-import { allowNoServer, asksAboutNoServer, nameList } from "./peopleModel";
+import { askNoServer, enableEffects, nameList, switchedOff, turnsOn } from "./peopleModel";
 import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
@@ -93,6 +93,8 @@ export function ActionDialog({
   const [confirmation, setConfirmation] = useState("");
   // Somebody would be left without a server.
   const [accepted, setAccepted] = useState(false);
+  // The end date turns access on again.
+  const [acceptedOn, setAcceptedOn] = useState(false);
   const [copied, setCopied] = useState(false);
   const [compared, setCompared] = useState(selection.compared === true);
   // The host knows better than the page that subscriptions wait.
@@ -155,6 +157,10 @@ export function ActionDialog({
   const refused = job?.steps.find((step) => step.code === "STATE_OUTDATED")?.target.name ??
     (plan?.targets.length === 1 ? plan.targets[0].name : selectedServer?.name);
   const repeatableCheck = !action.mutation && ["doctor", "user.probe"].includes(action.id);
+  const person = users.filter((user) => user.username === values.username);
+  const turns = action.id === "user.expiry-clear" || (action.id === "user.expiry-set" && turnsOn(values.date ?? ""));
+  const onAgain = turns && switchedOff(person).length > 0;
+  const maybeOn = turns && enableEffects(person).noServer.length > 0;
   const word =
     values.username || values.backend || args[0] || values.name || title;
   useEffect(() => {
@@ -237,12 +243,9 @@ export function ActionDialog({
       const input = { ...values };
       if (action.id === "server.cleanup") input.confirm = "CLEANUP";
       const request = { action: action.id, values: input, arguments: args };
-      const created = await desk.plan(request).catch((failure) => {
-        // Core stops here. The preview names these people and asks for a yes.
-        if (diagnosticCode(failure) !== "PERSON_WITHOUT_SERVER" || !asksAboutNoServer(action.id)) throw failure;
-        return desk.plan(allowNoServer(request));
-      });
+      const created = await askNoServer(request, desk.plan, (found) => found);
       setAccepted(false);
+      setAcceptedOn(false);
       setPlan(created);
       if (!created.mutation) {
         const started = await desk.start(created, key.current);
@@ -687,7 +690,7 @@ export function ActionDialog({
       )}
       {!plan && !autoStarted.current && (
         <form onSubmit={(event) => void review(event)}>
-          <div className="desk-form">
+          <div className="desk-form"><fieldset className="desk-fields" disabled={busy}>
             {action.id === "user.subscription.create" && <p>{t.subscriptionPrerequisite}</p>}
             {action.arguments.map((field, index) => input(field, index))}
             {basic.map((field) => input(field))}
@@ -699,7 +702,7 @@ export function ActionDialog({
                 </div>
               </details>
             )}
-          </div>
+          </fieldset></div>
           <footer>
             <button type="button" className="button" onClick={onClose}>
               {t.cancel}
@@ -748,6 +751,16 @@ export function ActionDialog({
                 ))}
             </dl>
             <AccessPreview access={plan.access} language={language} quiet />
+            {maybeOn && <p className="desk-alert">{fill(peopleCopy(language).effectMaybeOn, { names: values.username })}</p>}
+            {onAgain && (
+              <div className="desk-alert danger">
+                <p>{fill(peopleCopy(language).offNow, { names: values.username })}</p>
+                <label className="desk-check">
+                  <input type="checkbox" checked={acceptedOn} onChange={(event) => setAcceptedOn(event.target.checked)} />
+                  {peopleCopy(language).sureOn}
+                </label>
+              </div>
+            )}
             {!!plan.access?.withoutServerTotal && (
               <label className="desk-check">
                 <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
@@ -792,6 +805,7 @@ export function ActionDialog({
                 busy ||
                 (mustCompare && !compared) ||
                 (!!plan.access?.withoutServerTotal && !accepted) ||
+                (onAgain && !acceptedOn) ||
                 ((plan?.destructive ?? action.destructive) &&
                   confirmation !== word)
               }

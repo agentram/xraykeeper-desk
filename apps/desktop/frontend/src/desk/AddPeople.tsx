@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import type { Group } from "../api";
-import { ChangeDialog, Presets } from "./ChangeDialog";
+import { ChangeDialog, ChoiceField } from "./ChangeDialog";
 import type { PeopleDialogProps } from "./ChangeDialog";
-import { MAX_LIST, gigabytes, nameList, readPeople } from "./peopleModel";
+import { MAX_LIST, decodeList, gigabytes, nameList, readPeople } from "./peopleModel";
 import { fill, peopleCopy, peopleCount, someNames, usersCopy } from "./strings";
 import { endOfDay, expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 
@@ -12,15 +12,16 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
   const c = peopleCopy(language);
   const u = usersCopy(language);
   const [text, setText] = useState("");
-  const [unreadable, setUnreadable] = useState(false);
-  const [date, setDate] = useState("");
-  const [gb, setGB] = useState("");
+  const [unreadable, setUnreadable] = useState("");
+  const [reading, setReading] = useState(false);
+  const [date, setDate] = useState<string | null>("");
+  const [gb, setGB] = useState<string | null>("");
   const [group, setGroup] = useState("");
   const [tooBig, setTooBig] = useState(false);
   const list = useMemo(() => readPeople(text), [text]);
   const tooLong = tooBig || new TextEncoder().encode(list.csv).length > MAX_LIST;
-  const bytes = gb ? gigabytes(gb) : 0;
-  const past = date !== "" && endOfDay(date) <= Date.now();
+  const bytes = gb === "" ? 0 : gigabytes(gb);
+  const past = !!date && endOfDay(date) <= Date.now();
   const count = peopleCount(list.count, language);
   const values: Record<string, string> = { people: list.csv };
   if (date) values.expiry = date;
@@ -28,25 +29,42 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
   if (group) values.group = nameList([group]);
   async function choose(file: File | undefined) {
     if (!file) return;
-    setUnreadable(false);
-    setTooBig(file.size > MAX_LIST);
+    // UTF-16 takes twice the place of the list that goes to Core.
+    const big = file.size > 2 * MAX_LIST;
+    setUnreadable("");
+    setTooBig(big);
+    setText("");
+    if (big) return;
+    setReading(true);
     try {
-      setText(file.size > MAX_LIST ? "" : await file.text());
+      const found = decodeList(new Uint8Array(await file.arrayBuffer()));
+      if (found === null) setUnreadable(c.addEncoding);
+      else setText(found);
     } catch {
-      setUnreadable(true);
+      setUnreadable(c.addUnreadable);
+    } finally {
+      setReading(false);
     }
   }
+  const own = (n: number, text: string) => n > 0 && <li>{fill(text, { people: peopleCount(n, language) })}</li>;
+  const common = (n: number) => !list.readable || n < list.count;
   return (
     <ChangeDialog
       {...frame}
       title={c.addTitle}
-      request={list.count && !tooLong && bytes !== null && !past ? { action: "user.many.add", values, arguments: [] } : null}
+      request={(list.count || !list.readable) && !reading && !tooLong && date !== null && bytes !== null && !past ? { action: "user.many.add", values, arguments: [] } : null}
       lines={list.lines}
       reviewLabel={c.addReview}
       problemsTitle={c.addProblems}
       preview={
         <ul className="desk-effects">
           <li>{fill(c.addEffect, { people: count, names: someNames(list.names, language) })}</li>
+          {common(list.own.expiry) && <li>{date ? fill(c.effectDate, { date }) : c.effectNoDate}</li>}
+          {own(list.own.expiry, c.ownDate)}
+          {common(list.own["quota-bytes"]) && <li>{gb ? fill(c.effectLimit, { gb }) : c.effectLimitDefault}</li>}
+          {own(list.own["quota-bytes"], c.ownLimit)}
+          {common(list.own.group) && (group || groups.length > 0) && <li>{group ? fill(c.effectGroup, { group }) : c.addNoGroup}</li>}
+          {own(list.own.group, c.ownGroup)}
         </ul>
       }
       done={fill(c.addDone, { people: count })}
@@ -56,6 +74,7 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
         {c.addList}
         <textarea rows={8} value={text} spellCheck={false} placeholder={"anna\nboris"} onChange={(event) => {
           setTooBig(false);
+          setUnreadable("");
           setText(event.target.value);
         }} />
         {tooLong ? <small className="desk-field-problem" role="status">{c.addTooLong}</small> : list.count > 0 && <small role="status">{fill(c.addCount, { people: count })}</small>}
@@ -70,28 +89,30 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
             event.target.value = "";
           }}
         />
-        {unreadable && <small className="desk-field-problem" role="status">{c.addUnreadable}</small>}
+        {unreadable && <small className="desk-field-problem" role="status">{unreadable}</small>}
       </label>
       <details>
         <summary>{c.addColumns}</summary>
         <p>{c.addColumnsText}</p>
       </details>
-      <label>
-        {c.addExpiry}
-        <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-        <Presets
-          label={u.expiryPresets}
-          value={date}
-          options={[["", u.noEndDate], ...expiryPresetsMonths.map((months): [string, string] => [monthsFromNow(months), u[`months${months}` as "months1"]])]}
-          onChoose={setDate}
-        />
-        {past && <small className="desk-field-problem" role="status">{c.dateHint}</small>}
-      </label>
-      <label>
-        {c.addLimit}
-        <input type="number" min="1" step="1" value={gb} onChange={(event) => setGB(event.target.value)} />
-        <Presets label={u.quotaPresets} value={gb} options={[["", u.serverDefault], ...quotaPresetsGB.map((n): [string, string] => [String(n), fill(u.gigabytes, { n })])]} onChoose={setGB} />
-      </label>
+      <ChoiceField
+        type="date"
+        label={c.addExpiry}
+        presets={u.expiryPresets}
+        options={[["", u.noEndDate], ...expiryPresetsMonths.map((months): [string, string] => [monthsFromNow(months), u[`months${months}` as "months1"]])]}
+        value={date}
+        problem={date === null ? c.chooseDate : past ? c.dateHint : ""}
+        onChange={setDate}
+      />
+      <ChoiceField
+        type="number"
+        label={c.addLimit}
+        presets={u.quotaPresets}
+        options={[["", u.serverDefault], ...quotaPresetsGB.map((n): [string, string] => [String(n), fill(u.gigabytes, { n })])]}
+        value={gb}
+        problem={bytes === null ? c.chooseLimit : ""}
+        onChange={setGB}
+      />
       {groups.length > 0 && (
         <label>
           {c.addGroup}

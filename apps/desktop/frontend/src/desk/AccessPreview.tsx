@@ -48,7 +48,7 @@ export function AccessPreview({ access, language, quiet = false }: {
         const release = releaseNote(note);
         if (release) return <p key={note} className="desk-alert warn">{fill(c.release, { release })}</p>;
         if (count && /^\d+ users? in the list, /.test(note))
-          return count.changed < count.total && <p key={note} className="desk-alert">{count.changed ? fill(c.someChange, count) : c.nothingChanges}</p>;
+          return count.changed < count.total && <p key={note} className="desk-alert">{count.changed ? fill(c.someChange, count) : c.sameAlready}</p>;
         return <p key={note} className="desk-alert warn">{note}</p>;
       })}
     </>

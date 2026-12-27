@@ -232,6 +232,11 @@ export const codeTexts: Record<string, Record<Language, string>> = {
     ru: "После этого кто-то остался бы совсем без сервера. Добавьте сервер в группу или человека в другую группу.",
     zh: "此更改会使某人没有任何服务器。请为群组添加服务器，或将此人加入其他群组。",
   },
+  ACCESS_NOT_CONFIRMED: {
+    en: "Stopped before a step that changes who can use which servers. This step changed nothing.",
+    ru: "Остановлено перед шагом, который меняет, кто какими серверами пользуется. Этот шаг ничего не изменил.",
+    zh: "已在会改变谁可以使用哪些服务器的步骤之前停止。该步骤未做任何更改。",
+  },
   PEOPLE_INVALID: {
     en: "The list of people has mistakes, so nothing was changed.",
     ru: "В списке людей есть ошибки, поэтому ничего не изменилось.",

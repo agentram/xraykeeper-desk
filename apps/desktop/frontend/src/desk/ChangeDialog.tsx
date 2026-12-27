@@ -7,7 +7,7 @@ import { requestKey } from "./model";
 import { OperationNotes } from "./OperationNotes";
 import { progressStepLabel } from "./OperationStatus";
 import type { PanelHost } from "./panelJobs";
-import { allowNoServer, asksAboutNoServer, changedPeople, ownLine } from "./peopleModel";
+import { askNoServer, ownLine } from "./peopleModel";
 import { fill, peopleCopy, peopleProblem } from "./strings";
 import type { Language } from "./strings";
 import { TaskDialog } from "./TaskDialog";
@@ -44,11 +44,14 @@ export function ChangeDialog({
   reviewLabel?: string;
   problemsTitle?: string;
   done?: ReactNode;
+  /** The change is made, or the dialog is closed while it goes on. */
   onDone?: () => void;
   children?: ReactNode;
 }) {
   const c = peopleCopy(language);
   const [plan, setPlan] = useState<Plan | null>(null);
+  // What was asked, in the words of that moment: the list of users changes while the dialog works.
+  const [sent, setSent] = useState<{ title: string; typed?: string; preview?: ReactNode; done?: ReactNode; onDone?: () => void } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [sure, setSure] = useState({ losses: false, noServer: false });
   const [word, setWord] = useState("");
@@ -62,15 +65,8 @@ export function ChangeDialog({
     forget();
     setPlan(null);
     setProblems([]);
-    const answer = await read(async () => {
-      try {
-        return await desk.review(request);
-      } catch (failure) {
-        // Core stops here. The person sees who it is and decides, before anything changes.
-        if (!(failure instanceof Error && failure.message.includes("PERSON_WITHOUT_SERVER") && asksAboutNoServer(request.action))) throw failure;
-        return desk.review(allowNoServer(request));
-      }
-    });
+    setSent({ title, typed, preview, done, onDone });
+    const answer = await read(() => askNoServer(request, desk.review, (found) => found.plan));
     if (!answer) return;
     setProblems((answer.problems ?? []).map((problem) => peopleProblem(ownLine(problem, lines ?? null), language)));
     setSure({ losses: false, noServer: false });
@@ -87,16 +83,20 @@ export function ChangeDialog({
     const value = await result;
     if (!value) return;
     setFinished(value);
-    onDone?.();
+    sent?.onDone?.();
+  }
+  function close() {
+    if (busy && job) sent?.onDone?.();
+    onClose();
   }
 
   const failed = error !== null && !busy;
   const ran = job !== null;
   const stale = failed && error instanceof Error && error.message.includes("STALE_PLAN");
-  const asksLosses = !typed && !!plan?.access?.losses?.length;
+  const number = sent?.typed;
+  const asksLosses = !number && !!plan?.access?.losses?.length;
   const asksNoServer = !!plan?.access?.withoutServerTotal;
-  const nothing = changedPeople(plan?.access)?.changed === 0;
-  const ready = !nothing && (!typed || word.trim() === typed) && (!asksLosses || sure.losses) && (!asksNoServer || sure.noServer);
+  const ready = (!number || word.trim() === number) && (!asksLosses || sure.losses) && (!asksNoServer || sure.noServer);
   const showsForm = !plan && !finished && !(immediate && busy);
   const primary = busy || finished ? null
     : stale ? <button type="button" className="button primary" onClick={() => void review()}>{c.again}</button>
@@ -105,6 +105,7 @@ export function ChangeDialog({
       <>
         {!immediate && <button type="button" className="button" onClick={() => {
           setPlan(null);
+          setSent(null);
           setError(null);
         }}>{c.back}</button>}
         <button type="button" className={`button ${plan.destructive ? "destructive" : "primary"}`} disabled={!ready} onClick={() => void finish(start(plan, key.current))}>{c.apply}</button>
@@ -113,12 +114,12 @@ export function ChangeDialog({
     : <button className="button primary" disabled={!request}>{immediate ? c.tryAgain : reviewLabel ?? c.review}</button>;
   return (
     <TaskDialog
-      title={title}
+      title={(plan || finished) && sent ? sent.title : title}
       language={language}
       busy={busy}
       job={job}
       error={error}
-      onClose={onClose}
+      onClose={close}
       onSubmit={() => {
         if (!busy && !plan && !finished) void review();
       }}
@@ -130,11 +131,11 @@ export function ChangeDialog({
           <ul className="desk-problems">{problems.map((problem, index) => <li key={index}>{problem}</li>)}</ul>
         </div>
       )}
-      {showsForm && children}
+      {showsForm && <fieldset className="desk-fields" disabled={busy}>{children}</fieldset>}
       {plan && !finished && !ran && (
         <>
           <h3>{c.whatChanges}</h3>
-          {preview}
+          {sent?.preview}
           <AccessPreview access={plan.access} language={language} quiet={quiet} />
           <h3>{c.onServers}</h3>
           <ul className="desk-targets">
@@ -147,9 +148,9 @@ export function ChangeDialog({
           </ul>
           {asksLosses && <Sure text={c.sureLosses} checked={sure.losses} onChange={(losses) => setSure({ ...sure, losses })} />}
           {asksNoServer && <Sure text={c.sureNoServer} checked={sure.noServer} onChange={(noServer) => setSure({ ...sure, noServer })} />}
-          {typed && !nothing && (
+          {number && (
             <label>
-              <span>{c.typeNumber} <strong>{typed}</strong></span>
+              <span>{c.typeNumber} <strong>{number}</strong></span>
               <input type="text" inputMode="numeric" autoComplete="off" value={word} disabled={busy} onChange={(event) => setWord(event.target.value)} />
             </label>
           )}
@@ -172,7 +173,7 @@ export function ChangeDialog({
       )}
       {finished && (
         <>
-          <p className="desk-alert ok" role="status">{done ?? c.done}</p>
+          <p className="desk-alert ok" role="status">{sent?.done ?? c.done}</p>
           <OperationNotes result={finished} failed={false} language={language} />
         </>
       )}
@@ -189,8 +190,44 @@ function Sure({ text, checked, onChange }: { text: string; checked: boolean; onC
   );
 }
 
+/**
+ * A date or a number with ready values below it. The value is null while the field has nothing that can be
+ * used, for example half of a date: an empty field alone never means "no end date" or "no limit".
+ */
+export function ChoiceField({ type, label, presets, options, value, problem, hint, onChange }: {
+  type: "date" | "number";
+  label: string;
+  presets: string;
+  options: [string, string][];
+  value: string | null;
+  /** What to do, when the value cannot be used. */
+  problem?: string;
+  hint?: string;
+  onChange: (value: string | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const read = () => {
+    const field = input.current!;
+    const next = field.value || (value === "" && !field.validity.badInput ? "" : null);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <label>
+      {label}
+      <input ref={input} type={type} {...(type === "number" && { min: 1, step: 1 })} value={value ?? ""} onChange={read} onKeyUp={read} onBlur={read} />
+      <Presets label={presets} value={value} options={options} onChoose={(next) => {
+        // A half of a date stays in the field otherwise.
+        input.current!.value = next;
+        onChange(next);
+      }} />
+      {hint && <small>{hint}</small>}
+      {problem && <small className="desk-field-problem" role="status">{problem}</small>}
+    </label>
+  );
+}
+
 /** Ready values next to a field. */
-export function Presets({ label, options, value, onChoose }: { label: string; options: [string, string][]; value: string; onChoose: (value: string) => void }) {
+function Presets({ label, options, value, onChoose }: { label: string; options: [string, string][]; value: string | null; onChoose: (value: string) => void }) {
   return (
     <span className="desk-presets" role="group" aria-label={label}>
       {options.map(([key, text]) => (

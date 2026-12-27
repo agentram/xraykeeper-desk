@@ -67,7 +67,7 @@ const sameDialog = ["server.set-settings", "subscription.info"];
 
 /** Changes of several people and of groups. */
 type PeopleTask =
-  | { kind: "many"; many: ManyKind; people: User[] }
+  | { kind: "many"; many: ManyKind; names: ReadonlySet<string> }
   | { kind: "add" }
   | { kind: "group"; change: GroupKind; group?: Group; people?: string[] };
 
@@ -161,6 +161,14 @@ export function App() {
     if (settings) settingsDialog.current?.showModal();
     else settingsDialog.current?.close();
   }, [settings]);
+  /** The others stay selected for the next change. */
+  const unselect = (names: string[]) => setSelected((old) => new Set([...old].filter((name) => !names.includes(name))));
+  // Somebody else can have deleted a selected person, and a new person can get the same name.
+  useEffect(() => {
+    if (!inventoryReady) return;
+    const known = new Set(users.map((user) => user.username));
+    setSelected((old) => [...old].every((name) => known.has(name)) ? old : new Set([...old].filter((name) => known.has(name))));
+  }, [users, inventoryReady]);
   function choose(
     id: string,
     values: Record<string, string> = {},
@@ -502,7 +510,7 @@ export function App() {
                 onGroup={setGroupFilter}
                 selected={selected}
                 onSelect={setSelected}
-                onMany={catalog.some((action) => action.id === "user.many.rm") ? (many, people) => setPeopleTask({ kind: "many", many, people }) : undefined}
+                onMany={catalog.some((action) => action.id === "user.many.rm") ? (many, people) => setPeopleTask({ kind: "many", many, names: new Set(people.map((user) => user.username)) }) : undefined}
                 snapshot={visibleSnapshot}
                 onOpen={(user) => setDetail({ user })}
                 onAdd={() => choose(createAction)}
@@ -645,7 +653,7 @@ export function App() {
           onStarted={onJobChange}
           onGroup={canGroup ? (many, user) => {
             setDetail(null);
-            setPeopleTask({ kind: "many", many, people: [user] });
+            setPeopleTask({ kind: "many", many, names: new Set([user.username]) });
           } : undefined}
           panel={panelHost}
         />
@@ -696,12 +704,12 @@ export function App() {
           key={peopleTask.many}
           {...peopleFrame}
           kind={peopleTask.many}
-          people={peopleTask.people}
+          people={users.filter((user) => peopleTask.names.has(user.username))}
           groups={groups}
           servers={servers}
           snapshot={visibleSnapshot}
           onNewGroup={(people) => setPeopleTask({ kind: "group", change: "make", people })}
-          onDone={() => setSelected(new Set())}
+          onDone={unselect}
         />
       )}
       {peopleTask?.kind === "add" && <AddPeople {...peopleFrame} groups={groups} />}
@@ -714,7 +722,7 @@ export function App() {
           groups={groups}
           servers={servers}
           users={users}
-          onDone={() => peopleTask.people && setSelected(new Set())}
+          onDone={(names) => peopleTask.people && unselect(names)}
         />
       )}
       {releaseOpen && release?.latest && <ReleaseDialog status={release} version={version} language={language} onClose={() => setReleaseOpen(false)} />}

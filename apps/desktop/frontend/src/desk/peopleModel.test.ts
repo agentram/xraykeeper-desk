@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { affectedNames, allowNoServer, asksAboutNoServer, changedPeople, datesBefore, difference, endedAlready, gigabytes, groupNameProblem, groupServers, groupValues, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, releaseNote, stopsFor } from "./peopleModel.ts";
+import { affectedNames, allowNoServer, askNoServer, asksAboutNoServer, changedPeople, datesBefore, decodeList, difference, disableEffects, enableEffects, gigabytes, groupNameProblem, groupServers, groupValues, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, releaseNote, switchedOff, turnsOn } from "./peopleModel.ts";
 import { peopleCopy, peopleCount, peopleProblem, someNames } from "./strings/index.ts";
 import type { Language } from "./strings/index.ts";
 import { accessState } from "./model.ts";
@@ -20,20 +20,56 @@ const core = JSON.parse(readFileSync(new URL("./testdata/people-answers.json", i
 };
 const languages: Language[] = ["en", "ru", "zh"];
 
+const list = (text: string) => {
+  const { csv, count, names, lines } = readPeople(text);
+  return { csv, count, names, lines };
+};
+
 test("a pasted list gets one line per person, and Desk knows where each line was", () => {
-  assert.deepEqual(readPeople("anna\n\n  boris \r\n"), { csv: "username\nanna\nboris\n", count: 2, names: ["anna", "boris"], lines: [0, 1, 3] });
-  assert.deepEqual(readPeople("\ufeffexpiry;username\n2040-01-01;\"Petrova; Anna\"\n;boris"), {
+  assert.deepEqual(list("anna\n\n  boris \r\n"), { csv: "username\nanna\nboris\n", count: 2, names: ["anna", "boris"], lines: [0, 1, 3] });
+  assert.deepEqual(list("\ufeffexpiry;username\n2040-01-01;\"Petrova; Anna\"\n;boris"), {
     csv: 'expiry,username\n2040-01-01,"Petrova; Anna"\n,boris\n', count: 2, names: ["Petrova; Anna", "boris"], lines: [1, 2, 3],
   });
   // Cells of a spreadsheet, and a cell with two lines.
   assert.deepEqual(readPeople('username\tnotes\nanna\t"one\ntwo ""x"""\nboris\t').csv, 'username,notes\nanna,"one two ""x"""\nboris,\n');
   assert.deepEqual(readPeople('username\tnotes\nanna\t"one\ntwo"\nboris\t').lines, [1, 2, 4]);
   // Without names of the columns Core has to refuse it.
-  assert.deepEqual(readPeople("anna,2040-01-01\nboris,"), { csv: "anna,2040-01-01\nboris,\n", count: 2, names: ["anna", "boris"], lines: [1, 2] });
+  assert.deepEqual(list("anna,2040-01-01\nboris,"), { csv: "anna,2040-01-01\nboris,\n", count: 2, names: ["anna", "boris"], lines: [1, 2] });
   assert.equal(readPeople(" \n\n").count, 0);
   // What cannot be read goes to Core as it is.
-  assert.deepEqual(readPeople('username\n"anna'), { csv: 'username\n"anna', count: 1, names: [], lines: [] });
+  assert.deepEqual(list('username\n"anna'), { csv: 'username\n"anna', count: 0, names: [], lines: [] });
+  assert.equal(readPeople('username\n"anna').readable, false);
   assert.equal(readPeople('an"na').lines.length, 0);
+});
+
+test("a list copied from a page has the spaces that Core knows", () => {
+  assert.deepEqual(list('\u00a0"Petrova, Anna"\n\u2003boris\u00a0\n\u3000\n'), { csv: 'username\n"Petrova, Anna"\nboris\n', count: 2, names: ["Petrova, Anna", "boris"], lines: [0, 1, 2] });
+  assert.equal(list("anna\u00a0maria").names[0], "anna maria");
+  assert.equal(list("\u00a0\n").count, 0);
+});
+
+test("Desk counts the people who have values of their own in the list", () => {
+  assert.deepEqual(readPeople("username,Expiry,quota_bytes,group\nanna,2040-01-01,,\nboris,,5,Family\nclara,2041-01-01,,\n").own, { expiry: 2, "quota-bytes": 1, group: 1 });
+  assert.deepEqual(readPeople("anna\nboris").own, { expiry: 0, "quota-bytes": 0, group: 0 });
+});
+
+test("a file is read only when its letters are certain", () => {
+  const wide = (text: string, big = false) => {
+    const bytes = new Uint8Array(text.length * 2);
+    [...text].forEach((letter, at) => new DataView(bytes.buffer).setUint16(at * 2, letter.charCodeAt(0), !big));
+    return bytes;
+  };
+  const text = "username\nАнна\n";
+  assert.equal(decodeList(new TextEncoder().encode(text)), text);
+  assert.equal(decodeList(new TextEncoder().encode("\ufeff" + text)), text);
+  for (const big of [false, true]) {
+    assert.equal(decodeList(wide("\ufeff" + text, big)), text);
+    assert.equal(decodeList(wide(text, big)), text);
+  }
+  // "Анна" in Windows-1251.
+  assert.equal(decodeList(new Uint8Array([0xc0, 0xed, 0xed, 0xe0])), null);
+  assert.equal(decodeList(new Uint8Array([97, 98, 0, 1])), null);
+  assert.equal(decodeList(new Uint8Array()), "");
 });
 
 test("a problem names the line of the pasted text", () => {
@@ -53,6 +89,7 @@ test("every problem that Core finds in a list is said in every language", () => 
     "line 2: user anna already exists and has no server; `xraykeeper group users` gives one",
     "user anna waits for home; `xraykeeper user reconcile` finishes it",
     "user anna does not exist on home; `xraykeeper deploy home` adds the user there",
+    "line 2: user anna already exists on home; the last change still waits on spare: run `xraykeeper deploy spare`",
   ];
   for (const language of languages)
     for (const problem of [...core.problems, ...more]) {
@@ -62,6 +99,8 @@ test("every problem that Core finds in a list is said in every language", () => 
       const number = /^line (\d+)/.exec(problem)?.[1];
       if (number) assert.ok(said.includes(number), said);
     }
+  assert.equal(peopleProblem("user anna already exists on home; the last change still waits on spare: run `xraykeeper deploy spare`", "en"),
+    "anna exists already, on home. The last change still waits for spare: apply the settings of that server first");
   assert.equal(peopleProblem("line 2: something new", "ru"), "line 2: something new");
   assert.equal(peopleProblem('line 4: user x3: "soon" is not a date like 2030-12-31', "en"), "Line 4: x3: “soon” is not a date. Write it like 2030-12-31");
 });
@@ -69,6 +108,8 @@ test("every problem that Core finds in a list is said in every language", () => 
 test("Desk knows the notes of Core about groups and lists", () => {
   const { firstGroup, extend } = core.previews;
   assert.deepEqual(firstGroup.access!.notes!.map(releaseNote), ["2.4.0"]);
+  // Desk does not hide what a later Core adds to the note.
+  assert.equal(releaseNote(`${firstGroup.access!.notes![0]} Make a copy first.`), undefined);
   assert.deepEqual(changedPeople(extend.access), { total: 2, changed: 2 });
   assert.deepEqual(changedPeople({ notes: ["1 user in the list, and 0 of them change"] }), { total: 1, changed: 0 });
   assert.equal(changedPeople(firstGroup.access), null);
@@ -88,6 +129,9 @@ test("a change of several people is one request", () => {
   const ask = (kind: Parameters<typeof manyRequest>[0], choice = {}) => manyRequest(kind, ["anna", "boris"], choice, now);
   assert.deepEqual(ask("extend", { date: "2030-02-01" }), { action: "user.many.expiry-set", values: { people, date: "2030-02-01" }, arguments: [] });
   assert.deepEqual(ask("extend", { date: "" }), { action: "user.many.expiry-clear", values: { people }, arguments: [] });
+  // Half of a date is not "no end date".
+  assert.equal(ask("extend", { date: null }), null);
+  assert.equal(ask("limit", { limit: "own", gb: null }), null);
   // The chosen day is the last one with access, so today is possible and yesterday is not.
   assert.equal(ask("extend", { date: "2030-01-01" })!.values.date, "2030-01-01");
   assert.equal(ask("extend", { date: "2029-12-31" }), null);
@@ -116,26 +160,46 @@ test("a group changes only for the selected people whom it concerns", () => {
 test("the preview says what Core does not: who stops, whose date or limit gets worse", () => {
   const servers = [{ id: "node-1", name: "home", enabled: true }, { id: "node-2", name: "spare", enabled: true }] as Server[];
   const [anna, boris] = core.users;
-  assert.deepEqual(stopsFor([anna, boris, { ...boris, username: "off", enabledNodes: 0 }], servers).map((row) => [row.server, row.people]), [["home", ["anna", "boris"]], ["spare", ["boris"]]]);
+  const person = (username: string, extra: Partial<User>) => ({ ...boris, username, nodeIds: ["node-1", "node-2"], enabledNodes: 2, eligibleNodes: 2, disabledNodes: 0, expiredNodes: 0, blockedNodes: 0, ...extra }) as User;
+  const works = person("works", {});
+  const off = person("off", { eligibleNodes: 0, disabledNodes: 2 });
+  const half = person("half", { eligibleNodes: 1, disabledNodes: 1 });
+  const blocked = person("blocked", { eligibleNodes: 0, blockedNodes: 2 });
+  const offBlocked = person("offBlocked", { eligibleNodes: 0, disabledNodes: 2, blockedNodes: 2 });
+  const ended = person("ended", { eligibleNodes: 0, disabledNodes: 2, expiredNodes: 2 });
+  const nowhere = person("nowhere", { eligibleNodes: 0, enabledNodes: 0, nodeIds: [], withoutServer: true });
+  const all = [works, off, half, blocked, offBlocked, ended, nowhere];
+  const stop = disableEffects(all, servers);
+  assert.deepEqual(stop.servers.map((row) => [row.server, row.people]), [["home", ["works", "half"]], ["spare", ["works", "half"]]]);
+  assert.deepEqual([stop.off, stop.stopped, stop.noServer], [["off", "offBlocked", "ended"], ["blocked"], ["nowhere"]]);
+  assert.deepEqual(enableEffects(all), { works: ["off", "half"], already: ["works"], blocked: ["blocked", "offBlocked"], ended: ["ended"], noServer: ["nowhere"] });
+  assert.deepEqual(switchedOff(all), ["off", "half", "offBlocked", "ended"]);
+  const now = Date.parse("2030-01-01T10:00:00Z");
+  assert.deepEqual(["", "2030-01-01", "2029-12-31"].map((date) => turnsOn(date, now)), [true, true, false]);
   const none = { ...boris, username: "none", earliestExpiry: undefined };
-  assert.deepEqual(datesBefore([anna, none], "2030-01-01"), { sooner: ["anna"], hadNone: ["none"] });
+  assert.deepEqual(datesBefore([anna, none], "2030-01-01"), { sooner: ["anna"], hadNone: ["none"], differ: [] });
   assert.deepEqual(datesBefore([anna], "2039-01-01").sooner, []);
+  assert.deepEqual(datesBefore([{ ...anna, policyDiff: true }], "2039-01-01").differ, ["anna"]);
   // Core ends access with the last moment of the chosen day.
   const ends = { ...anna, earliestExpiry: "2030-02-02T00:00:00Z" };
   assert.equal(lastDay(ends), "2030-02-01");
   assert.deepEqual(datesBefore([ends], "2030-02-01").sooner, []);
   assert.deepEqual(datesBefore([ends], "2030-01-31").sooner, ["anna"]);
-  assert.deepEqual(endedAlready([anna, none, { ...boris, earliestExpiry: "2020-01-01T00:00:00Z" }]), ["boris"]);
-  const row = (username: string, usedBytes: number | null) => ({ username, usedBytes }) as never;
-  const snapshot = { ...emptySnapshot(), servers: [{ serverId: "1", state: "online", users: [row("anna", 10), row("boris", null)] }, { serverId: "2", state: "online", users: [row("anna", 60)] }] };
-  assert.deepEqual(overLimit([anna, boris], snapshot, 50), ["anna"]);
-  assert.deepEqual(overLimit([anna, boris], snapshot, 61), []);
+  const row = (username: string, usedBytes: number | null, seconds = 5) => ({ username, usedBytes, trafficAt: new Date(now - seconds * 1000).toISOString() }) as never;
+  const live = { ...emptySnapshot(), servers: [
+    { serverId: "1", state: "online", users: [row("works", 10), row("half", null), row("off", 10, 900)] },
+    { serverId: "2", state: "online", users: [row("works", 60), row("half", 10), row("off", 10)] },
+  ] };
+  assert.deepEqual(overLimit([works, half, off, nowhere], live, 50, now), { over: ["works"], unknown: ["half", "off"] });
+  assert.deepEqual(overLimit([works], live, 61, now), { over: [], unknown: [] });
 });
 
 test("a group is chosen by the entry of its pool, and only the difference is sent", () => {
   const server = (id: string, extra = {}) => ({ id, name: id, enabled: true, role: "vpn", ...extra }) as Server;
   const servers = [server("alone"), server("back"), server("entry", { role: "proxy", backends: [{ serverId: "back", enabled: true, priority: 1 }] })];
   assert.deepEqual(groupServers(servers).map((row) => [row.server.id, row.follows.map((item) => item.id)]), [["alone", []], ["entry", ["back"]]]);
+  // Chosen by itself before it joined the pool: it can still be taken out.
+  assert.deepEqual(groupServers(servers, ["back"]).map((row) => [row.server.id, row.behind.map((item) => item.id)]), [["alone", []], ["back", ["entry"]], ["entry", []]]);
   assert.deepEqual(difference(["a", "b"], ["b", "c"]), { add: ["c"], remove: ["a"] });
   assert.deepEqual(groupValues({ add: ["c"], remove: [] }), { add: "c" });
   assert.equal(groupNameProblem("family", core.groups), "exists");
@@ -150,6 +214,28 @@ test("Desk asks before somebody is left without a server, for the actions that c
   for (const id of ["group.create", "group.servers", "group.users", "group.remove", "user.add", "user.many.add", "server.disable", "server.backend.attach", "server.backend.detach"]) assert.ok(asksAboutNoServer(id), id);
   for (const id of ["group.rename", "user.many.rm", "server.remove"]) assert.ok(!asksAboutNoServer(id), id);
   assert.deepEqual(allowNoServer({ action: "group.remove", values: { a: "b" }, arguments: ["x"] }).values, { a: "b", "allow-no-server": "true" });
+});
+
+test("Desk asks again when Core refuses at once, and when it would refuse only later", async () => {
+  const request = { action: "server.disable", values: {}, arguments: ["home"] };
+  const plan = (withoutServerTotal = 0) => ({ access: { withoutServerTotal } }) as Plan;
+  const asked = async (answer: (values: Record<string, string>) => Plan, from: typeof request = request) => {
+    const sent: string[] = [];
+    await askNoServer(from, async (one) => {
+      sent.push(one.values["allow-no-server"] ?? "");
+      return answer(one.values);
+    }, (found) => found);
+    return sent;
+  };
+  assert.deepEqual(await asked(() => plan()), [""]);
+  assert.deepEqual(await asked(() => plan(1)), ["", "true"]);
+  assert.deepEqual(await asked((values) => {
+    if (!values["allow-no-server"]) throw new Error("PERSON_WITHOUT_SERVER");
+    return plan(1);
+  }), ["", "true"]);
+  // Without such a flag the plan is all there is.
+  assert.deepEqual(await asked(() => plan(1), { ...request, action: "server.remove" }), [""]);
+  await assert.rejects(asked(() => { throw new Error("SERVER_NOT_FOUND"); }), /SERVER_NOT_FOUND/);
 });
 
 test("a person without a server needs attention and is not called disabled", () => {

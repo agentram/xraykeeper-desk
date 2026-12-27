@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { affectedNames, allowNoServer, askNoServer, asksAboutNoServer, changedPeople, datesBefore, decodeList, difference, disableEffects, enableEffects, gigabytes, groupNameProblem, groupServers, groupValues, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, releaseNote, switchedOff, turnsOn } from "./peopleModel.ts";
+import { accessNotes, affectedNames, allowNoServer, askNoServer, asksAboutNoServer, datesBefore, decodeList, difference, disableEffects, enableEffects, gigabytes, groupNameProblem, groupServers, groupValues, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, switchedOff, turnsOn } from "./peopleModel.ts";
 import { peopleCopy, peopleCount, peopleProblem, someNames } from "./strings/index.ts";
 import type { Language } from "./strings/index.ts";
 import { accessState } from "./model.ts";
 import { contextualActions } from "./actions.ts";
 import { filterUsers, lastDay, userGroups } from "./usersModel.ts";
 import { emptySnapshot } from "./api.ts";
-import type { Action, Plan } from "./api";
+import type { Action, Plan, Review } from "./api";
 import type { Group, Server, User } from "../api";
 
 // Answers of the real worker: see TestCoreAnswersAboutPeopleAndGroups.
@@ -105,15 +105,20 @@ test("every problem that Core finds in a list is said in every language", () => 
   assert.equal(peopleProblem('line 4: user x3: "soon" is not a date like 2030-12-31', "en"), "Line 4: x3: “soon” is not a date. Write it like 2030-12-31");
 });
 
-test("Desk knows the notes of Core about groups and lists", () => {
-  const { firstGroup, extend } = core.previews;
-  assert.deepEqual(firstGroup.access!.notes!.map(releaseNote), ["2.4.0"]);
-  // Desk does not hide what a later Core adds to the note.
-  assert.equal(releaseNote(`${firstGroup.access!.notes![0]} Make a copy first.`), undefined);
-  assert.deepEqual(changedPeople(extend.access), { total: 2, changed: 2 });
-  assert.deepEqual(changedPeople({ notes: ["1 user in the list, and 0 of them change"] }), { total: 1, changed: 0 });
-  assert.equal(changedPeople(firstGroup.access), null);
-  assert.equal(changedPeople(undefined), null);
+test("Desk reads the notes of Core by their codes, and shows an answer without codes as it is", () => {
+  const { firstGroup, extend, turnOn } = core.previews;
+  for (const { access } of [firstGroup, extend, turnOn]) assert.deepEqual(access!.noteDetails!.map((note) => note.text), access!.notes);
+  assert.deepEqual(accessNotes(firstGroup.access).map((note) => [note.code, note.release]), [["WORKSPACE_RELEASE", "2.4.0"]]);
+  assert.deepEqual(accessNotes(extend.access).map((note) => [note.code, note.total, note.changed]), [["PEOPLE_COUNT", 2, 2]]);
+  assert.deepEqual(accessNotes(turnOn.access).filter((note) => note.code === "ACCESS_TURNED_ON").map((note) => [note.people, note.peopleTotal]), [[["olga"], 1]]);
+  assert.deepEqual(accessNotes({ notes: ["something to read"] }), [{ code: "", text: "something to read" }]);
+  assert.deepEqual(accessNotes(undefined), []);
+});
+
+test("Core says who stops when access is turned off, and leaves out a server that is not in use", () => {
+  const { disable, disableIdle } = core.previews;
+  assert.deepEqual(disable.access!.losses!.map((row) => [row.server, row.people]), [["home", ["anna", "boris"]], ["spare", ["boris"]]]);
+  assert.deepEqual(disableIdle.access!.losses!.map((row) => [row.server, row.people]), [["home", ["anna", "boris"]]]);
 });
 
 test("names reach Core as they are written", () => {
@@ -157,8 +162,7 @@ test("a group changes only for the selected people whom it concerns", () => {
   assert.deepEqual(affectedNames("remove", people, "Family"), ["anna", "boris"]);
 });
 
-test("the preview says what Core does not: who stops, whose date or limit gets worse", () => {
-  const servers = [{ id: "node-1", name: "home", enabled: true }, { id: "node-2", name: "spare", enabled: true }] as Server[];
+test("the preview says what Core does not: who has no access already, whose date or limit gets worse", () => {
   const [anna, boris] = core.users;
   const person = (username: string, extra: Partial<User>) => ({ ...boris, username, nodeIds: ["node-1", "node-2"], enabledNodes: 2, eligibleNodes: 2, disabledNodes: 0, expiredNodes: 0, blockedNodes: 0, ...extra }) as User;
   const works = person("works", {});
@@ -169,10 +173,9 @@ test("the preview says what Core does not: who stops, whose date or limit gets w
   const ended = person("ended", { eligibleNodes: 0, disabledNodes: 2, expiredNodes: 2 });
   const nowhere = person("nowhere", { eligibleNodes: 0, enabledNodes: 0, nodeIds: [], withoutServer: true });
   const all = [works, off, half, blocked, offBlocked, ended, nowhere];
-  const stop = disableEffects(all, servers);
-  assert.deepEqual(stop.servers.map((row) => [row.server, row.people]), [["home", ["works", "half"]], ["spare", ["works", "half"]]]);
+  const stop = disableEffects(all);
   assert.deepEqual([stop.off, stop.stopped, stop.noServer], [["off", "offBlocked", "ended"], ["blocked"], ["nowhere"]]);
-  assert.deepEqual(enableEffects(all), { works: ["off", "half"], already: ["works"], blocked: ["blocked", "offBlocked"], ended: ["ended"], noServer: ["nowhere"] });
+  assert.deepEqual(enableEffects(all), { already: ["works"], blocked: ["blocked", "offBlocked"], ended: ["ended"], noServer: ["nowhere"] });
   assert.deepEqual(switchedOff(all), ["off", "half", "offBlocked", "ended"]);
   const now = Date.parse("2030-01-01T10:00:00Z");
   assert.deepEqual(["", "2030-01-01", "2029-12-31"].map((date) => turnsOn(date, now)), [true, true, false]);
@@ -218,23 +221,30 @@ test("Desk asks before somebody is left without a server, for the actions that c
 
 test("Desk asks again when Core refuses at once, and when it would refuse only later", async () => {
   const request = { action: "server.disable", values: {}, arguments: ["home"] };
-  const plan = (withoutServerTotal = 0) => ({ access: { withoutServerTotal } }) as Plan;
-  const asked = async (answer: (values: Record<string, string>) => Plan, from: typeof request = request) => {
+  const plan = (withoutServerTotal = 0) => ({ plan: { access: { withoutServerTotal } } }) as Review;
+  const asked = async (answer: (values: Record<string, string>) => Review, from: typeof request = request) => {
     const sent: string[] = [];
-    await askNoServer(from, async (one) => {
+    const found = await askNoServer(from, async (one) => {
       sent.push(one.values["allow-no-server"] ?? "");
       return answer(one.values);
-    }, (found) => found);
-    return sent;
+    });
+    return [sent, found.plan?.access?.withoutServer] as const;
   };
-  assert.deepEqual(await asked(() => plan()), [""]);
-  assert.deepEqual(await asked(() => plan(1)), ["", "true"]);
+  assert.deepEqual(await asked(() => plan()), [[""], undefined]);
+  assert.deepEqual(await asked(() => plan(1)), [["", "true"], undefined]);
   assert.deepEqual(await asked((values) => {
     if (!values["allow-no-server"]) throw new Error("PERSON_WITHOUT_SERVER");
     return plan(1);
-  }), ["", "true"]);
+  }), [["", "true"], undefined]);
+  // The refusal has more names than the plan, which stops at a hundred.
+  const names = Array.from({ length: 150 }, (_, n) => `person-${n}`);
+  const refuses = (values: Record<string, string>): Review => (values["allow-no-server"]
+    ? { plan: { access: { withoutServer: names.slice(0, 100), withoutServerTotal: 150 } } as Plan } : { code: "PERSON_WITHOUT_SERVER", problems: names });
+  assert.deepEqual(await asked(refuses), [["", "true"], names]);
+  const wrong = { code: "PEOPLE_INVALID", problems: ["the list has no people"] };
+  assert.deepEqual(await askNoServer({ ...request, action: "user.many.add" }, async () => wrong), wrong);
   // Without such a flag the plan is all there is.
-  assert.deepEqual(await asked(() => plan(1), { ...request, action: "server.remove" }), [""]);
+  assert.deepEqual(await asked(() => plan(1), { ...request, action: "server.remove" }), [[""], undefined]);
   await assert.rejects(asked(() => { throw new Error("SERVER_NOT_FOUND"); }), /SERVER_NOT_FOUND/);
 });
 

@@ -44,6 +44,23 @@ export interface PlanAccess {
   withoutServer?: string[];
   withoutServerTotal?: number;
   notes?: string[];
+  /** The same notes in the same order, for a program. */
+  noteDetails?: AccessNote[];
+}
+/** One note of Core. A code keeps its meaning; Desk shows the text of a code that it does not know. */
+export interface AccessNote {
+  code: string;
+  text: string;
+  /** PEOPLE_COUNT: how many people the list has, and for how many something changes. */
+  total?: number;
+  changed?: number;
+  /** WORKSPACE_RELEASE */
+  release?: string;
+  /** ACCESS_TURNED_ON: a hundred names at most. */
+  people?: string[];
+  peopleTotal?: number;
+  /** SERVER_WAITS */
+  servers?: string[];
 }
 export interface ServerAccess {
   serverId: string;
@@ -53,7 +70,7 @@ export interface ServerAccess {
   people: string[];
   total: number;
 }
-/** A plan, or everything that is wrong with the list of people in the request. */
+/** A plan, or why Core refused: what is wrong with a list, or the names of PERSON_WITHOUT_SERVER. */
 export interface Review {
   plan?: Plan;
   code?: string;

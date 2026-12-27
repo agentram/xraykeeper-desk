@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { desk } from "./api";
 import type { ActionRequest, Job, Plan } from "./api";
 import { AccessPreview } from "./AccessPreview";
+import type { SwitchWords } from "./AccessPreview";
 import { requestKey } from "./model";
 import { OperationNotes } from "./OperationNotes";
 import { progressStepLabel } from "./OperationStatus";
 import type { PanelHost } from "./panelJobs";
 import { askNoServer, ownLine } from "./peopleModel";
-import { fill, peopleCopy, peopleProblem } from "./strings";
+import { fill, peopleCopy, peopleProblem, someNames } from "./strings";
 import type { Language } from "./strings";
 import { TaskDialog } from "./TaskDialog";
 import { OperationFailure, useOperation } from "./useOperation";
@@ -25,7 +26,7 @@ export interface PeopleDialogProps {
  * what, and the result. Nothing changes before the preview.
  */
 export function ChangeDialog({
-  title, request, lines, immediate = false, typed, preview, quiet = false, reviewLabel, problemsTitle, done, onDone,
+  title, request, lines, immediate = false, typed, preview, quiet = false, words, reviewLabel, problemsTitle, done, onDone,
   children, language, panel, onStarted, onClose,
 }: PeopleDialogProps & {
   title: string;
@@ -41,6 +42,8 @@ export function ChangeDialog({
   preview?: ReactNode;
   /** Says nothing about servers when nobody gets or loses one. */
   quiet?: boolean;
+  /** Access is only turned off or on, so there is no server to agree about. */
+  words?: SwitchWords;
   reviewLabel?: string;
   problemsTitle?: string;
   done?: ReactNode;
@@ -66,8 +69,13 @@ export function ChangeDialog({
     setPlan(null);
     setProblems([]);
     setSent({ title, typed, preview, done, onDone });
-    const answer = await read(() => askNoServer(request, desk.review, (found) => found.plan));
+    const answer = await read(() => askNoServer(request, desk.review));
     if (!answer) return;
+    // The names of people without a server are not problems of a list.
+    if (!answer.plan && answer.code === "PERSON_WITHOUT_SERVER") {
+      setProblems([fill(c.noServer, { names: someNames(answer.problems ?? [], language) })]);
+      return;
+    }
     setProblems((answer.problems ?? []).map((problem) => peopleProblem(ownLine(problem, lines ?? null), language)));
     setSure({ losses: false, noServer: false });
     setWord("");
@@ -94,7 +102,7 @@ export function ChangeDialog({
   const ran = job !== null;
   const stale = failed && error instanceof Error && error.message.includes("STALE_PLAN");
   const number = sent?.typed;
-  const asksLosses = !number && !!plan?.access?.losses?.length;
+  const asksLosses = !number && !words && !!plan?.access?.losses?.length;
   const asksNoServer = !!plan?.access?.withoutServerTotal;
   const ready = (!number || word.trim() === number) && (!asksLosses || sure.losses) && (!asksNoServer || sure.noServer);
   const showsForm = !plan && !finished && !(immediate && busy);
@@ -136,7 +144,7 @@ export function ChangeDialog({
         <>
           <h3>{c.whatChanges}</h3>
           {sent?.preview}
-          <AccessPreview access={plan.access} language={language} quiet={quiet} />
+          <AccessPreview access={plan.access} language={language} quiet={quiet} words={words} />
           <h3>{c.onServers}</h3>
           <ul className="desk-targets">
             {plan.targets.map((target) => (

@@ -1,5 +1,5 @@
 import type { Group, Server, User } from "../api";
-import type { ActionRequest, Plan, PlanAccess, ServerAccess, Snapshot } from "./api";
+import type { AccessNote, ActionRequest, PlanAccess, Review, Snapshot } from "./api";
 import { isRecent, liveRows } from "./model.ts";
 import { endOfDay } from "./usersModel.ts";
 
@@ -147,16 +147,22 @@ export const allowNoServer = (request: ActionRequest): ActionRequest => ({ ...re
  * Asks for a plan. When somebody would be left without a server, Core either refuses or gives a plan that it
  * refuses later. Both ways Desk asks again with a yes, shows who it is and lets the person decide.
  */
-export async function askNoServer<T>(request: ActionRequest, ask: (request: ActionRequest) => Promise<T>, planOf: (answer: T) => Plan | undefined): Promise<T> {
-  const asks = asksAboutNoServer(request.action) && request.values["allow-no-server"] !== "true";
+export async function askNoServer(request: ActionRequest, ask: (request: ActionRequest) => Promise<Review>): Promise<Review> {
+  if (!asksAboutNoServer(request.action) || request.values["allow-no-server"] === "true") return ask(request);
+  let refused: string[] = [];
   try {
     const answer = await ask(request);
-    if (!asks || !planOf(answer)?.access?.withoutServerTotal) return answer;
+    if (answer.code === NO_SERVER) refused = answer.problems ?? [];
+    else if (!answer.plan?.access?.withoutServerTotal) return answer;
   } catch (failure) {
-    if (!asks || !(failure instanceof Error && failure.message.includes("PERSON_WITHOUT_SERVER"))) throw failure;
+    if (!(failure instanceof Error && failure.message.includes(NO_SERVER))) throw failure;
   }
-  return ask(allowNoServer(request));
+  const { plan, ...rest } = await ask(allowNoServer(request));
+  // The refusal names more people than a plan.
+  if (!plan?.access || refused.length <= (plan.access.withoutServer?.length ?? 0)) return { ...rest, plan };
+  return { ...rest, plan: { ...plan, access: { ...plan.access, withoutServer: refused } } };
 }
+const NO_SERVER = "PERSON_WITHOUT_SERVER";
 
 /** Whether a plan changes who can use which server. */
 export const movesPeople = (access: PlanAccess | undefined) => !!(access?.gains?.length || access?.losses?.length || access?.withoutServerTotal);
@@ -169,28 +175,22 @@ export const switchedOff = (users: User[]) => names(users.filter((user) => user.
 /** Core turns access on again with an end date that has not passed, and with none. */
 export const turnsOn = (date: string, now = Date.now()) => date === "" || endOfDay(date) > now;
 
-/** What turning access off changes. Core does not say who stops: nobody is removed. */
-export function disableEffects(users: User[], servers: Server[]) {
+/** Who has no access already before it is turned off. Core says who loses it. */
+export function disableEffects(users: User[]) {
   const has = users.filter((user) => !noServer(user));
-  const stops = has.filter((user) => user.eligibleNodes > 0);
   const off = has.filter((user) => user.disabledNodes >= user.enabledNodes);
   return {
-    servers: servers.flatMap((server): ServerAccess[] => {
-      const people = names(stops.filter((user) => user.nodeIds?.includes(server.id)));
-      return people.length ? [{ serverId: server.id, server: server.name, inUse: server.enabled, people, total: people.length }] : [];
-    }),
     off: names(off),
     /** The limit or the end date stops them now. */
-    stopped: names(has.filter((user) => !stops.includes(user) && !off.includes(user))),
+    stopped: names(has.filter((user) => !user.eligibleNodes && !off.includes(user))),
     noServer: names(users.filter(noServer)),
   };
 }
 
-/** What turning access on changes: a limit, an end date or no server can still be in the way. */
+/** Who has access before it is turned on, and what can still be in the way: a limit, an end date or no server. */
 export function enableEffects(users: User[]) {
   const has = users.filter((user) => !noServer(user));
   return {
-    works: names(has.filter((user) => user.disabledNodes > 0 && user.blockedNodes < user.enabledNodes && user.expiredNodes < user.enabledNodes)),
     already: names(has.filter((user) => !user.disabledNodes && !user.blockedNodes && !user.expiredNodes)),
     blocked: names(has.filter((user) => user.blockedNodes > 0)),
     ended: names(has.filter((user) => user.expiredNodes > 0)),
@@ -219,19 +219,8 @@ export function overLimit(users: User[], snapshot: Snapshot, bytes: number, now 
   };
 }
 
-/** How many people of the list the plan changes, when Core says it. */
-export function changedPeople(access: PlanAccess | undefined): { total: number; changed: number } | null {
-  for (const note of access?.notes ?? []) {
-    const match = /^(\d+) users? in the list, and (\d+) of them changes?$/.exec(note);
-    if (match) return { total: Number(match[1]), changed: Number(match[2]) };
-  }
-  return null;
-}
-/**
- * The release that every computer with this workspace needs after the change, when Core warns about it. The
- * whole note has to be known: Desk shows a longer one in the words of Core.
- */
-export const releaseNote = (note: string) => /^From now on this workspace opens only in XrayKeeper (\S+) or later, also after the last group is removed\. The command line and XrayKeeper Desk before \S+ refuse it, so update them on every computer that uses it\.$/.exec(note)?.[1];
+/** The notes of a plan with their codes; an answer without codes has the texts alone. */
+export const accessNotes = (access: PlanAccess | undefined): AccessNote[] => access?.noteDetails ?? (access?.notes ?? []).map((text) => ({ code: "", text }));
 
 export type ManyKind = "extend" | "limit" | "enable" | "disable" | "toGroup" | "fromGroup" | "remove";
 export type LimitChoice = "own" | "default" | "none";

@@ -706,7 +706,6 @@ export function App() {
           kind={peopleTask.many}
           people={users.filter((user) => peopleTask.names.has(user.username))}
           groups={groups}
-          servers={servers}
           snapshot={visibleSnapshot}
           onNewGroup={(people) => setPeopleTask({ kind: "group", change: "make", people })}
           onDone={unselect}

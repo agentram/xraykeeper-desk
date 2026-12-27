@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,13 @@ func TestCoreAnswersAboutPeopleAndGroups(t *testing.T) {
 	first := review(t, ctx, w, "group.create", map[string]string{"servers": "home", "users": "anna"}, "Family")
 	w.Close()
 
+	// One server is out of use, and the access of olga is turned off.
+	switchOff(t, ctx, cfg.DataDir)
+	w = launch(t, ctx, cfg)
+	idle := review(t, ctx, w, "user.many.disable", map[string]string{"people": "anna\nboris\n"})
+	turnOn := review(t, ctx, w, "user.many.expiry-set", map[string]string{"people": "anna\nolga\n", "date": "2040-01-01"})
+	w.Close()
+
 	cfg.DataDir = t.TempDir()
 	peopleWorkspace(t, ctx, cfg.DataDir, true)
 	w = launch(t, ctx, cfg)
@@ -54,6 +62,8 @@ func TestCoreAnswersAboutPeopleAndGroups(t *testing.T) {
 	}
 	answers := map[string]any{"groups": groups, "users": users.Items, "previews": map[string]any{
 		"firstGroup":   first,
+		"disableIdle":  idle,
+		"turnOn":       turnOn,
 		"extend":       review(t, ctx, w, "user.many.expiry-set", with("date", "2040-01-01")),
 		"disable":      review(t, ctx, w, "user.many.disable", many),
 		"remove":       review(t, ctx, w, "user.many.rm", many),
@@ -93,14 +103,45 @@ func TestCoreAnswersAboutPeopleAndGroups(t *testing.T) {
 		t.Errorf("Core answers\n%s\nthe page is tested with\n%s", raw, want)
 	}
 
-	// Without the yes of the person Core refuses, and there is no list to show.
-	if _, err := w.OperationReview(ctx, operations.Request{Action: "group.servers", Arguments: []string{"Family"}, Values: map[string]string{"remove": "home"}}); err == nil || err.Error() != "PERSON_WITHOUT_SERVER" {
-		t.Errorf("a person without a server: %v", err)
+	// Without the yes of the person Core refuses and names the people, also before a server goes out of use.
+	for _, request := range []operations.Request{
+		{Action: "group.servers", Arguments: []string{"Family"}, Values: map[string]string{"remove": "home"}},
+		{Action: "server.disable", Arguments: []string{"home"}},
+	} {
+		got, err := w.OperationReview(ctx, request)
+		if err != nil || got.Plan != nil || got.Code != "PERSON_WITHOUT_SERVER" || !slices.Equal(got.Problems, []string{"anna"}) {
+			t.Errorf("%s: %+v, %v", request.Action, got, err)
+		}
 	}
 	// Other callers get the code alone.
 	var refusal *protocol.Error
 	if _, err := w.OperationPlan(ctx, operations.Request{Action: "user.many.add", Values: map[string]string{"people": "anna"}}); !errors.As(err, &refusal) || err.Error() != "USER_ASSIGNMENT_CONFLICT" {
 		t.Errorf("plan: %v", err)
+	}
+}
+
+func switchOff(t *testing.T, ctx context.Context, dir string) {
+	t.Helper()
+	store, err := local.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	servers, err := store.ListServers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var changes local.UserChanges
+	for _, server := range servers {
+		user := model.User{ServerID: server.ID, Username: "olga", Email: "olga@global", UUID: strings.Repeat("5", 8) + "-1111-4111-8111-111111111111", QuotaEnabled: true}
+		changes.Add = append(changes.Add, &user)
+	}
+	if err := store.SaveUserChanges(ctx, changes); err != nil {
+		t.Fatal(err)
+	}
+	servers[1].Enabled = false
+	if err := store.UpdateServer(ctx, &servers[1]); err != nil {
+		t.Fatal(err)
 	}
 }
 

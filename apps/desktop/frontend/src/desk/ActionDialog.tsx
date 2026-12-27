@@ -6,7 +6,7 @@ import type { Held } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
 import { AccessPreview } from "./AccessPreview";
-import { askNoServer, enableEffects, nameList, switchedOff, turnsOn } from "./peopleModel";
+import { accessNotes, askNoServer, nameList, switchedOff, turnsOn } from "./peopleModel";
 import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
@@ -159,8 +159,8 @@ export function ActionDialog({
   const repeatableCheck = !action.mutation && ["doctor", "user.probe"].includes(action.id);
   const person = users.filter((user) => user.username === values.username);
   const turns = action.id === "user.expiry-clear" || (action.id === "user.expiry-set" && turnsOn(values.date ?? ""));
-  const onAgain = turns && switchedOff(person).length > 0;
-  const maybeOn = turns && enableEffects(person).noServer.length > 0;
+  // Core also knows it for a person without a server.
+  const onAgain = turns && (switchedOff(person).length > 0 || accessNotes(plan?.access).some((note) => note.code === "ACCESS_TURNED_ON"));
   const word =
     values.username || values.backend || args[0] || values.name || title;
   useEffect(() => {
@@ -243,7 +243,7 @@ export function ActionDialog({
       const input = { ...values };
       if (action.id === "server.cleanup") input.confirm = "CLEANUP";
       const request = { action: action.id, values: input, arguments: args };
-      const created = await askNoServer(request, desk.plan, (found) => found);
+      const created = (await askNoServer(request, async (one) => ({ plan: await desk.plan(one) }))).plan!;
       setAccepted(false);
       setAcceptedOn(false);
       setPlan(created);
@@ -750,8 +750,7 @@ export function ActionDialog({
                   </div>
                 ))}
             </dl>
-            <AccessPreview access={plan.access} language={language} quiet />
-            {maybeOn && <p className="desk-alert">{fill(peopleCopy(language).effectMaybeOn, { names: values.username })}</p>}
+            <AccessPreview access={plan.access} language={language} quiet asked="ACCESS_TURNED_ON" />
             {onAgain && (
               <div className="desk-alert danger">
                 <p>{fill(peopleCopy(language).offNow, { names: values.username })}</p>

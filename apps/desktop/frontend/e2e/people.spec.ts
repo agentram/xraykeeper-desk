@@ -198,7 +198,8 @@ test("a new end date turns access on again only for people who were chosen for i
   await expect(dialog.getByRole("button", { name: "Review changes" })).toBeDisabled();
   await dialog.getByRole("checkbox", { name: "Change these people too and turn their access on" }).check();
   await review(dialog);
-  await expect(dialog.getByRole("listitem").filter({ hasText: "Their access is off now and is turned on again: anna." })).toHaveClass("danger");
+  await expect(dialog.getByText("Their access is off now and is turned on again: anna.")).toHaveCount(1);
+  await expect(dialog.getByText("Primary fixture: access is turned on for anna.")).toBeVisible();
   await apply(dialog);
   await expect(row(page, "anna")).not.toContainText("Access disabled");
 

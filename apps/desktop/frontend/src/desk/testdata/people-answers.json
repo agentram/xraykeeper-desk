@@ -100,8 +100,81 @@
    "mutation": true,
    "createdAt": "2027-01-01T00:00:00Z",
    "access": {
+    "losses": [
+     {
+      "serverId": "node-1",
+      "server": "home",
+      "inUse": true,
+      "people": [
+       "anna",
+       "boris"
+      ],
+      "total": 2
+     },
+     {
+      "serverId": "node-2",
+      "server": "spare",
+      "inUse": true,
+      "people": [
+       "boris"
+      ],
+      "total": 1
+     }
+    ],
     "notes": [
      "2 users in the list, and 2 of them change"
+    ],
+    "noteDetails": [
+     {
+      "code": "PEOPLE_COUNT",
+      "text": "2 users in the list, and 2 of them change",
+      "total": 2,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  "disableIdle": {
+   "id": "plan",
+   "action": "user.many.disable",
+   "title": "Disable access of several users",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": false,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "losses": [
+     {
+      "serverId": "node-1",
+      "server": "home",
+      "inUse": true,
+      "people": [
+       "anna",
+       "boris"
+      ],
+      "total": 2
+     }
+    ],
+    "notes": [
+     "2 users in the list, and 2 of them change"
+    ],
+    "noteDetails": [
+     {
+      "code": "PEOPLE_COUNT",
+      "text": "2 users in the list, and 2 of them change",
+      "total": 2,
+      "changed": 2
+     }
     ]
    }
   },
@@ -130,6 +203,14 @@
    "access": {
     "notes": [
      "2 users in the list, and 2 of them change"
+    ],
+    "noteDetails": [
+     {
+      "code": "PEOPLE_COUNT",
+      "text": "2 users in the list, and 2 of them change",
+      "total": 2,
+      "changed": 2
+     }
     ]
    }
   },
@@ -165,6 +246,13 @@
     ],
     "notes": [
      "From now on this workspace opens only in XrayKeeper 2.4.0 or later, also after the last group is removed. The command line and XrayKeeper Desk before 2.4.0 refuse it, so update them on every computer that uses it."
+    ],
+    "noteDetails": [
+     {
+      "code": "WORKSPACE_RELEASE",
+      "text": "From now on this workspace opens only in XrayKeeper 2.4.0 or later, also after the last group is removed. The command line and XrayKeeper Desk before 2.4.0 refuse it, so update them on every computer that uses it.",
+      "release": "2.4.0"
+     }
     ]
    }
   },
@@ -350,6 +438,58 @@
      }
     ]
    }
+  },
+  "turnOn": {
+   "id": "plan",
+   "action": "user.many.expiry-set",
+   "title": "Set access end date of several users",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": false,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "gains": [
+     {
+      "serverId": "node-1",
+      "server": "home",
+      "inUse": true,
+      "people": [
+       "olga"
+      ],
+      "total": 1
+     }
+    ],
+    "notes": [
+     "2 users in the list, and 2 of them change",
+     "disabled now, and the new end date turns the access on again: olga"
+    ],
+    "noteDetails": [
+     {
+      "code": "PEOPLE_COUNT",
+      "text": "2 users in the list, and 2 of them change",
+      "total": 2,
+      "changed": 2
+     },
+     {
+      "code": "ACCESS_TURNED_ON",
+      "text": "disabled now, and the new end date turns the access on again: olga",
+      "people": [
+       "olga"
+      ],
+      "peopleTotal": 1
+     }
+    ]
+   }
   }
  },
  "problems": [
@@ -389,7 +529,7 @@
   "line 20: user anna is in the list twice",
   "line 21: user anna is in the list twice",
   "and 5 more",
-  "line 2: user nobody does not exist"
+  "line 1: user nobody does not exist"
  ],
  "users": [
   {

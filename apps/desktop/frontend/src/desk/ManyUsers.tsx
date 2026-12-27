@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Group, Server, User } from "../api";
+import type { Group, User } from "../api";
 import type { Snapshot } from "./api";
 import { Names } from "./AccessPreview";
 import { ChangeDialog, ChoiceField, For } from "./ChangeDialog";
@@ -10,11 +10,10 @@ import { fill, messages, peopleCopy, peopleCount, someNames, usersCopy } from ".
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 
 /** One change for all selected people, with one preview. */
-export function ManyUsers({ kind, people, groups, servers, snapshot, onNewGroup, onDone, ...frame }: PeopleDialogProps & {
+export function ManyUsers({ kind, people, groups, snapshot, onNewGroup, onDone, ...frame }: PeopleDialogProps & {
   kind: ManyKind;
   people: User[];
   groups: Group[];
-  servers: Server[];
   snapshot: Snapshot;
   /** Makes a group with these people instead. */
   onNewGroup: (names: string[]) => void;
@@ -40,15 +39,14 @@ export function ManyUsers({ kind, people, groups, servers, snapshot, onNewGroup,
   const before = datesBefore(chosen, date ?? "");
   const usage = bytes ? overLimit(people, snapshot, bytes) : { over: [], unknown: [] };
   const on = enableEffects(people);
-  const stop = disableEffects(people, servers);
+  const stop = disableEffects(people);
   const line = (text: string, who: string[], danger = false) =>
     who.length > 0 && <li className={danger ? "danger" : ""}><Names text={text} names={who} language={language} /></li>;
   const effects = {
     extend: (
       <>
         <li>{date ? fill(c.effectDate, { date }) : c.effectNoDate}</li>
-        {withOff ? line(c.effectOnAgain, off, true) : line(c.effectLeftOut, off)}
-        {date !== null && turnsOn(date) && line(c.effectMaybeOn, on.noServer, true)}
+        {!withOff && line(c.effectLeftOut, off)}
         {date && line(c.effectSooner, before.sooner, true)}
         {date && line(c.effectHadNone, before.hadNone, true)}
         {date && line(c.effectDiffer, before.differ, true)}
@@ -64,7 +62,6 @@ export function ManyUsers({ kind, people, groups, servers, snapshot, onNewGroup,
     ),
     enable: (
       <>
-        {line(c.effectEnable, on.works)}
         {line(c.effectEnableAlready, on.already)}
         {line(c.effectEnableBlocked, on.blocked, true)}
         {line(c.effectEnableEnded, on.ended, true)}
@@ -73,9 +70,6 @@ export function ManyUsers({ kind, people, groups, servers, snapshot, onNewGroup,
     ),
     disable: (
       <>
-        {stop.servers.map((row) => (
-          <li key={row.serverId} className="danger"><Names text={c.effectDisable.replace("{server}", () => row.server)} names={row.people} language={language} /></li>
-        ))}
         {line(c.effectDisableOff, stop.off)}
         {line(c.effectDisableStopped, stop.stopped)}
         {line(c.effectNoServer, stop.noServer)}
@@ -93,6 +87,7 @@ export function ManyUsers({ kind, people, groups, servers, snapshot, onNewGroup,
       request={manyRequest(kind, names, { date, limit, gb, group })}
       immediate={["enable", "disable", "remove"].includes(kind)}
       quiet={!["toGroup", "fromGroup"].includes(kind)}
+      words={["toGroup", "fromGroup", "remove"].includes(kind) ? undefined : { lost: c.effectDisable, gained: c.effectEnable }}
       typed={kind === "remove" ? String(names.length) : undefined}
       preview={
         <>

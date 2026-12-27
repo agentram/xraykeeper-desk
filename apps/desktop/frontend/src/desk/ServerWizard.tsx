@@ -106,7 +106,7 @@ export function ServerWizard({
   const shown = usePanelJobs(panel);
   const { asked, confirm } = useAccessQuestion();
   async function run(input: ActionRequest): Promise<Result> {
-    const plan = await askNoServer(input, desk.plan, (found) => found);
+    const plan = (await askNoServer(input, async (one) => ({ plan: await desk.plan(one) }))).plan!;
     // The step before has ended: its progress would stand above the question.
     if (alive.current) setJob(null);
     await confirm(plan);

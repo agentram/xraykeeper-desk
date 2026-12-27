@@ -5,7 +5,7 @@ import { ENCRYPTED_XHTTP as XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_R
 import type { CoreProfile, MethodAction } from "../src/desk/profileModel";
 import { readPeople } from "../src/desk/peopleModel";
 import { endOfDay } from "../src/desk/usersModel";
-import type { Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Review, Route, ServerAccess, ServerLive, UserLive } from "../src/desk/api";
+import type { AccessNote, Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Review, Route, ServerAccess, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
 // made-up servers and users, keeps the changes in memory and forgets them on reload.
@@ -323,25 +323,53 @@ function accessOf(request: ActionRequest): Plan["access"] {
   const will = new Map(everybody.map((name) => [name, action === "user.many.rm" && listed.includes(name) ? [] : serversOf(name, later, linked(request)).map((server) => server.id)]));
   for (const server of servers) {
     const row = (who: string[]) => ({ serverId: server.id, server: server.name, inUse: server.enabled, people: who.slice(0, 100), total: who.length });
-    const lost = everybody.filter((name) => was.get(name)!.includes(server.id) && !will.get(name)!.includes(server.id));
-    const got = everybody.filter((name) => !was.get(name)!.includes(server.id) && will.get(name)!.includes(server.id));
+    const switched = (off: boolean) => people.filter((person) => listed.includes(person.username) && !!person.disabled !== off && was.get(person.username)!.includes(server.id)).map((person) => person.username);
+    const lost = action === "user.many.disable" ? switched(true) : everybody.filter((name) => was.get(name)!.includes(server.id) && !will.get(name)!.includes(server.id));
+    const got = /^user\.many\.(enable|expiry-)/.test(action) ? switched(false) : everybody.filter((name) => !was.get(name)!.includes(server.id) && will.get(name)!.includes(server.id));
     if (lost.length) losses.push(row(lost));
     if (got.length) gains.push(row(got));
   }
   const without = action === "user.many.rm" ? [] : everybody.filter((name) => was.get(name)!.length + added.length > 0 && !will.get(name)!.length);
-  const notes = action === "group.create" && !circles.length
-    ? ["From now on this workspace opens only in XrayKeeper 2.4.0 or later, also after the last group is removed. The command line and XrayKeeper Desk before 2.4.0 refuse it, so update them on every computer that uses it."]
-    : listed.length && !added.length && action !== "user.many.rm" ? [`${listed.length} user${listed.length === 1 ? "" : "s"} in the list, and ${listed.length} of them change`] : [];
-  if (without.length && values["allow-no-server"] !== "true") throw new Error("PERSON_WITHOUT_SERVER");
-  return gains.length + losses.length + notes.length + without.length
-    ? { gains, losses, notes, withoutServer: without.slice(0, 100), withoutServerTotal: without.length } : undefined;
+  const noteDetails: AccessNote[] = [];
+  if (action === "group.create" && !circles.length) noteDetails.push({
+    code: "WORKSPACE_RELEASE", release: "2.4.0",
+    text: "From now on this workspace opens only in XrayKeeper 2.4.0 or later, also after the last group is removed. The command line and XrayKeeper Desk before 2.4.0 refuse it, so update them on every computer that uses it.",
+  });
+  if (listed.length && !added.length && action !== "user.many.rm") noteDetails.push({
+    code: "PEOPLE_COUNT", total: listed.length, changed: listed.length,
+    text: `${listed.length} user${listed.length === 1 ? "" : "s"} in the list, and ${listed.length} of them change`,
+  });
+  const again = people.filter((person) => person.disabled && listed.includes(person.username)).map((person) => person.username);
+  if (action.startsWith("user.many.expiry-") && again.length) noteDetails.push({
+    code: "ACCESS_TURNED_ON", people: again.slice(0, 100), peopleTotal: again.length,
+    text: `disabled now, and the new end date turns the access on again: ${again.join(", ")}`,
+  });
+  if (without.length && values["allow-no-server"] !== "true") throw new Refused("PERSON_WITHOUT_SERVER", without);
+  return gains.length + losses.length + noteDetails.length + without.length
+    ? { gains, losses, notes: noteDetails.map((note) => note.text), noteDetails, withoutServer: without.slice(0, 100), withoutServerTotal: without.length } : undefined;
+}
+
+/** A refusal with a list, as Core gives it. */
+class Refused extends Error {
+  constructor(code: string, readonly problems: string[]) {
+    super(code);
+  }
+}
+
+function review(request: ActionRequest): Review {
+  try {
+    const problems = request.action === "user.many.add" ? listProblems(request) : [];
+    return problems.length ? { code: "PEOPLE_INVALID", problems } : { plan: makePlan(request) };
+  } catch (failure) {
+    if (failure instanceof Refused) return { code: failure.message, problems: failure.problems };
+    throw failure;
+  }
 }
 
 /** What Core says about a list, for the mistakes that people make most often. */
-function review(request: ActionRequest): Review {
-  if (request.action !== "user.many.add") return { plan: makePlan(request) };
+function listProblems(request: ActionRequest): string[] {
   const [head, ...rows] = (request.values.people ?? "").trimEnd().split("\n").map((line) => line.split(","));
-  const problems = rows.flatMap((row, index) => {
+  return rows.flatMap((row, index) => {
     const value = (column: string) => row[head.indexOf(column)] ?? "";
     const name = value("username");
     const say = (text: string) => [`line ${index + 2}: ${text}`];
@@ -351,7 +379,6 @@ function review(request: ActionRequest): Review {
     if (value("expiry") && !/^\d{4}-\d\d-\d\d$/.test(value("expiry"))) return say(`user ${name}: "${value("expiry")}" is not a date like 2030-12-31`);
     return [];
   });
-  return problems.length ? { code: "PEOPLE_INVALID", problems } : { plan: makePlan(request) };
 }
 
 function makePlan(request: ActionRequest): Plan {

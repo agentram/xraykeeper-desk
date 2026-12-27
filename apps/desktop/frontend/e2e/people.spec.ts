@@ -237,7 +237,21 @@ test("a server that does not answer is finished from the same dialog", async ({ 
   await expect(dialog.getByText("A server that did not answer still lets in the same people as before.", { exact: false })).toBeVisible({ timeout: 40_000 });
   await shot(page, "people-server-down");
   await page.request.post("/fixture/down?on=false");
-  await dialog.getByRole("button", { name: "Continue after checking state" }).click();
+  // A refusal to go on keeps the steps and the way to try again.
+  const steps = dialog.locator(".desk-targets li");
+  const listed = await steps.allTextContents();
+  expect(listed.length).toBeGreaterThan(1);
+  await page.route("**/wails/runtime", async (route) => {
+    if (route.request().postDataJSON()?.args?.methodName === "main.DeskService.OperationResume")
+      await route.fulfill({ status: 400, json: { kind: "RuntimeError", message: "WORKSPACE_BUSY" } });
+    else await route.fallback();
+  });
+  const goOn = dialog.getByRole("button", { name: "Continue after checking state" });
+  await goOn.click();
+  await expect(dialog.getByRole("alert")).toContainText("WORKSPACE_BUSY");
+  await expect(steps).toHaveText(listed);
+  await page.unroute("**/wails/runtime");
+  await goOn.click();
   await expect(dialog.getByText("Done. The change is on the servers.")).toBeVisible({ timeout: 40_000 });
 });
 

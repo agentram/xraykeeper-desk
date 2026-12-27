@@ -38,11 +38,12 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
     });
   /** Starts a plan that the person has seen. The same key again does not start it twice. */
   const start = (plan: Plan, key: string) => follow(() => desk.start(plan, key));
-  const resume = (id: string) => follow(() => desk.resume(id));
-  async function follow(begin: () => Promise<Job>): Promise<Result | null> {
+  /** Goes on with a job. When that is refused, the job and its steps stay, so it can be tried again. */
+  const resume = (id: string) => follow(() => desk.resume(id), true);
+  async function follow(begin: () => Promise<Job>, keepsJob = false): Promise<Result | null> {
     setBusy(true);
     setError(null);
-    setJob(null);
+    if (!keepsJob) setJob(null);
     try {
       const started = await begin();
       if (alive.current) setJob(started);

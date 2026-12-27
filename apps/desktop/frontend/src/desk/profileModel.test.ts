@@ -182,9 +182,9 @@ const words = (name: string, ...values: string[]) => sentences[name].replace(/%[
 test("the notes of Core about ports and warnings are understood", () => {
   const text = [
     "enabled profile hysteria2 on node-1",
-    words("portClosed", "443/udp", "443/udp", "udp"),
+    words("portClosed", "443/udp", "node-1"),
     words("portOpen", "8443/tcp"),
-    words("portUnknown", "13180/tcp", "tcp"),
+    words("portUnknown", "13180/tcp"),
     words("profileMoves", XHTTP_REALITY, "443", "tcp", "8443", "tcp"),
     words("xhttpTlsOff", XHTTP_TLS),
     "warning: subscription delivery stops",

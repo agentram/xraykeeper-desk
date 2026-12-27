@@ -7,6 +7,8 @@ import type { Language } from "./strings";
 import { diagnosticCode } from "./operator";
 import { FailureDetail } from "./CopyDialog";
 import { OperationProgress } from "./OperationStatus";
+import { AccessQuestion } from "./AccessQuestion";
+import type { Asked } from "./AccessQuestion";
 import { OperationFailure } from "./useOperation";
 
 /** The frame of a dialog for one task: a title, one column and the buttons at the bottom. */
@@ -19,6 +21,7 @@ export function TaskDialog({
   busy,
   job,
   error,
+  asked,
   onClose,
   onSubmit,
   actions,
@@ -33,6 +36,8 @@ export function TaskDialog({
   busy: boolean;
   job?: Job | null;
   error: unknown;
+  /** Who gets or loses a server by the operation that waits for a yes; from useOperation. */
+  asked?: Asked | null;
   onClose: () => void;
   onSubmit?: () => void;
   actions?: ReactNode;
@@ -81,7 +86,8 @@ export function TaskDialog({
             </div>
           )}
           {children}
-          {busy && (job ? <OperationProgress job={job} entries={undefined} language={language} /> : <progress aria-label={t.preparing} />)}
+          {asked && <AccessQuestion asked={asked} language={language} />}
+          {busy && !asked && (job ? <OperationProgress job={job} entries={undefined} language={language} /> : <progress aria-label={t.preparing} />)}
         </div>
         <footer>
           <button type="button" className="button" onClick={onClose}>{t.close}</button>

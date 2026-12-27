@@ -19,7 +19,7 @@ export function ServerCertificate({ language, servers, server: chosen, profile: 
   const [copied, setCopied] = useState(false);
   const [result, setResult] = useState<CertificateResult | null>(null);
   const [text, setText] = useState("");
-  const { run, job, busy, error, setError } = useOperation(panel, onStarted);
+  const { run, job, busy, error, setError, asked } = useOperation(panel, onStarted);
   const code = error instanceof Error ? error.message : "";
   const server = servers.find((item) => item.name === name);
   const next = result?.next[0];
@@ -55,6 +55,7 @@ export function ServerCertificate({ language, servers, server: chosen, profile: 
       busy={busy}
       job={job}
       error={error}
+      asked={asked}
       onClose={onClose}
       onSubmit={() => {
         if (result) goOn();

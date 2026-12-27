@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useAccessQuestion } from "./AccessQuestion";
 import { desk } from "./api";
 import type { ActionRequest, Job, Plan, Result } from "./api";
 import { requestKey } from "./model";
-import { movesPeople } from "./peopleModel";
 import type { PanelHost } from "./panelJobs";
 import { usePanelJobs } from "./usePanelJobs";
 
@@ -15,10 +15,12 @@ export class OperationFailure extends Error {
 
 /**
  * Runs an operation from a small dialog: plan, start, wait and read the result. The dialog has
- * asked the person before it calls run for something that changes a server.
+ * asked the person before it calls run for something that changes a server. When the plan also changes
+ * who can use a server, the hook asks about that: the dialog shows `asked`, and only a yes starts the plan.
  */
 export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job) => void) {
   const shown = usePanelJobs(panel);
+  const { asked, confirm } = useAccessQuestion();
   const alive = useRef(true);
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,8 +34,7 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
   const run = (request: ActionRequest, compared = false) =>
     follow(async () => {
       const plan = await desk.plan(request);
-      // These dialogs do not show who gets or loses a server, so nobody has agreed to it.
-      if (movesPeople(plan.access)) throw new Error("ACCESS_NOT_CONFIRMED");
+      await confirm(plan);
       return desk.start(plan, requestKey(), compared);
     });
   /** Starts a plan that the person has seen. The same key again does not start it twice. */
@@ -87,5 +88,5 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       if (alive.current) setBusy(false);
     }
   }
-  return { run, start, resume, read, forget: () => setJob(null), job, busy, error, setError };
+  return { run, start, resume, read, forget: () => setJob(null), job, busy, error, setError, asked };
 }

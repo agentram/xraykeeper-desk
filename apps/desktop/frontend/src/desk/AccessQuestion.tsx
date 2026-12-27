@@ -5,7 +5,7 @@ import { movesPeople } from "./peopleModel";
 import { peopleCopy } from "./strings";
 import type { Language } from "./strings";
 
-interface Asked {
+export interface Asked {
   access: PlanAccess;
   answer: (yes: boolean) => void;
 }

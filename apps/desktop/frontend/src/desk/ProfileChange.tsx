@@ -53,7 +53,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const changedBefore = useRef<string[]>([]);
   // A server that was changed from another computer. Core refuses to deploy to it, so it is not among the ones above.
   const outdatedBefore = useRef("");
-  const { run, read, job, busy, error, setError } = useOperation(panel, onStarted);
+  const { run, read, job, busy, error, setError, asked } = useOperation(panel, onStarted);
 
   const label = profileName(profile) === profile ? state?.profile.label ?? profile : profileName(profile);
   const nameOf = (id: string) => before.profiles?.find((row) => row.name === id && profileName(id) === id)?.label ?? profileName(id);
@@ -66,9 +66,9 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const failed = error !== null && !busy;
   const returned = operationNotes(error instanceof OperationFailure ? error.text : "", true).returned.map((item) => item.server);
   const present = servers.find((item) => item.name === name);
-  // What the last deploy did, server by server. Without a job nobody knows whether it began.
+  // What the last deploy did, server by server. Without a job nobody knows whether it began, except when the person stopped it.
   const deployEnded = (step === "deploy" || step === "back") && failed && !asksToCompare(error);
-  const steps: Job["steps"] = !deployEnded ? [] : job?.steps ?? targets.map((target) => ({ target: { id: "", name: target }, state: "unknown" }));
+  const steps: Job["steps"] = !deployEnded || code === "ACCESS_NOT_CONFIRMED" ? [] : job?.steps ?? targets.map((target) => ({ target: { id: "", name: target }, state: "unknown" }));
   const back = returned.filter((target) => servers.find((item) => item.name === target)?.deployed?.known !== false);
   const outdated = code === "STATE_OUTDATED" ? job?.steps.find((item) => item.code === code)?.target.name ?? name : outdatedBefore.current;
   const changed = changedServers(changedBefore.current, steps, step === "back", back, [name, apply?.target ?? ""]).filter((target) => target !== outdated);
@@ -171,6 +171,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
       busy={busy}
       job={job}
       error={missingCertificate && code === "CERTIFICATE_TERMS_REQUIRED" ? null : error}
+      asked={asked}
       onClose={onClose}
       actions={
         busy ? null

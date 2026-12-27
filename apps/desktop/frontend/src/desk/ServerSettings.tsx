@@ -42,7 +42,7 @@ export function ServerSettings({ language, servers, server: chosen, panel, onSta
   const [review, setReview] = useState(false);
   const [saved, setSaved] = useState(false);
   const [other, setOther] = useState<string[]>([]);
-  const { run, job, busy, error } = useOperation(panel, onStarted);
+  const { run, job, busy, error, asked } = useOperation(panel, onStarted);
   const wanted = useRef(server);
   async function read(name: string) {
     wanted.current = name;
@@ -126,6 +126,7 @@ export function ServerSettings({ language, servers, server: chosen, panel, onSta
       busy={busy}
       job={job}
       error={error}
+      asked={asked}
       onClose={onClose}
       onSubmit={() => {
         if (review) void save();

@@ -426,6 +426,11 @@ func run(tool string, args []string) int {
 	case strings.Contains(command, "/notify\""):
 		// Telegram notifications are best effort.
 		return 0
+	case strings.Contains(command, "| curl -sS -K -"):
+		if out, err := agentCalls(filepath.Join(state, host), os.Stdin); err == nil {
+			fmt.Print(out)
+			return 0
+		}
 	case strings.Contains(command, "curl") && strings.Contains(command, "XRAYKEEPER_HTTP_STATUS"):
 		if out, err := agent(filepath.Join(state, host), command); err == nil {
 			fmt.Print(out)
@@ -485,6 +490,37 @@ var (
 	curlMethod = regexp.MustCompile(`-X ([A-Z]+)`)
 )
 
+// agentCalls answers the calls that come on the input, a path and an escaped JSON body in each line:
+// Core 2.4 changes many users that way.
+func agentCalls(dir string, input io.Reader) (string, error) {
+	raw, err := io.ReadAll(input)
+	if err != nil {
+		return "", err
+	}
+	pause(filepath.Dir(dir))
+	unlock, err := lock(dir)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	state, err := load(dir)
+	if err != nil {
+		return "", err
+	}
+	unescape := strings.NewReplacer(`\\`, `\`, `\"`, `"`)
+	var out strings.Builder
+	for line := range strings.Lines(string(raw)) {
+		path, body, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+		target, err := url.Parse(path)
+		if err != nil {
+			return "", err
+		}
+		answer, status, _ := state.answer("POST", target, []byte(unescape.Replace(body)))
+		fmt.Fprintf(&out, "%s\nXRAYKEEPER_HTTP_STATUS:%d\n", answer, status)
+	}
+	return out.String(), save(dir, state)
+}
+
 // agent answers one curl command as xraykeeper-agent would, each body followed by the status
 // marker the worker parses.
 func agent(dir, command string) (string, error) {
@@ -503,7 +539,14 @@ func agent(dir, command string) (string, error) {
 		pause(filepath.Dir(dir))
 	}
 	var payload []byte
-	if _, body, ok := strings.Cut(command, "<<'JSON'"); ok {
+	if strings.Contains(line, "--data-binary @-") {
+		// Core 2.4 sends a large body on the input.
+		raw, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return "", err
+		}
+		payload = raw
+	} else if _, body, ok := strings.Cut(command, "<<'JSON'"); ok {
 		if _, data, ok := strings.Cut(body, "\n"); ok {
 			payload = []byte(strings.TrimSuffix(strings.TrimSpace(data), "JSON"))
 		}

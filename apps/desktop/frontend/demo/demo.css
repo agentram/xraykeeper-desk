@@ -29,3 +29,7 @@
 body {
   padding-bottom: 56px;
 }
+/* The buttons for selected people stay above the note. */
+.desk-many {
+  padding-bottom: 62px;
+}

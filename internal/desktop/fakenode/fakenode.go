@@ -408,6 +408,10 @@ func run(tool string, args []string) int {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		pause(state)
 		return 0
+	case strings.Contains(command, "CERT_END=1"):
+		// XrayKeeper did not get the certificate of this node.
+		fmt.Println("CERT_END=1")
+		return 0
 	case strings.Contains(command, "\nsnapshot /opt/xraykeeper-backups/"):
 		// The backup taken before a change.
 		pause(state)
@@ -435,6 +439,11 @@ func run(tool string, args []string) int {
 	case strings.Contains(command, "/notify\""):
 		// Telegram notifications are best effort.
 		return 0
+	case strings.Contains(command, "\nxraykeeper_post "):
+		if out, err := agentCalls(filepath.Join(state, host), strings.NewReader(postedCalls(command))); err == nil {
+			fmt.Print(out)
+			return 0
+		}
 	case strings.Contains(command, "| curl -sS -K -"):
 		if out, err := agentCalls(filepath.Join(state, host), os.Stdin); err == nil {
 			fmt.Print(out)
@@ -498,6 +507,19 @@ var (
 	agentPort  = regexp.MustCompile(`\$\{XRAYKEEPER_AGENT_PORT:-(\d+)\}`)
 	curlMethod = regexp.MustCompile(`-X ([A-Z]+)`)
 )
+
+var postedCall = regexp.MustCompile(`(?m)^xraykeeper_post (\S+) <<'JSON'\n(.*)\nJSON$`)
+
+// postedCalls turns the few calls that Core puts into one command, each with a here-document, into the
+// lines that agentCalls reads.
+func postedCalls(command string) string {
+	var lines strings.Builder
+	for _, call := range postedCall.FindAllStringSubmatch(command, -1) {
+		target := agentPort.ReplaceAllString(strings.Trim(call[1], `"'`), "$1")
+		fmt.Fprintf(&lines, "%s\t%s\n", target, strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(call[2]))
+	}
+	return lines.String()
+}
 
 // agentCalls answers the calls that come on the input, a path and an escaped JSON body in each line:
 // Core 2.4 changes many users that way.
@@ -624,6 +646,9 @@ func (n *node) answer(method string, target *url.URL, payload []byte) (string, i
 		}
 		n.Quotas = body.Users
 		return `{"ok":true}`, http.StatusOK, true
+	case "POST /quota/reset":
+		// Nobody is over a limit on this node.
+		return `{"ok":true}`, http.StatusOK, false
 	case "POST /runtime/user/add", "POST /runtime/user/remove":
 		var body struct {
 			Email string `json:"email"`

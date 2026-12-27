@@ -4,7 +4,7 @@ import type { Snapshot } from "./api";
 import { Names } from "./AccessPreview";
 import { ChangeDialog, For, Presets } from "./ChangeDialog";
 import type { PeopleDialogProps } from "./ChangeDialog";
-import { datesBefore, endedAlready, gigabytes, manyRequest, overLimit, stopsFor } from "./peopleModel";
+import { affectedNames, datesBefore, endedAlready, gigabytes, manyRequest, overLimit, stopsFor } from "./peopleModel";
 import type { LimitChoice, ManyKind } from "./peopleModel";
 import { fill, messages, peopleCopy, peopleCount, someNames, usersCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
@@ -25,13 +25,13 @@ export function ManyUsers({ kind, people: chosen, groups, servers, snapshot, onN
   const u = usersCopy(language);
   // The list of users changes while the dialog works.
   const [people] = useState(chosen);
-  const names = people.map((user) => user.username);
   const [date, setDate] = useState(monthsFromNow(1));
   const [limit, setLimit] = useState<LimitChoice>("own");
   const [gb, setGB] = useState(String(quotaPresetsGB[1]));
   const fits = groups.filter((group) => kind === "toGroup" || people.some((user) => user.groups?.includes(group.name)));
   const [group, setGroup] = useState(fits.length === 1 ? fits[0].name : "");
-  const count = peopleCount(people.length, language);
+  const names = affectedNames(kind, people, group);
+  const count = peopleCount(names.length || people.length, language);
   const title = { extend: c.titleExtend, limit: c.titleLimit, enable: c.titleEnable, disable: c.titleDisable, toGroup: c.titleToGroup, fromGroup: c.titleFromGroup, remove: c.titleRemove }[kind];
   const bytes = limit === "own" ? gigabytes(gb) : null;
   const before = datesBefore(people, date);
@@ -87,7 +87,7 @@ export function ManyUsers({ kind, people: chosen, groups, servers, snapshot, onN
       }
       onDone={onDone}
     >
-      <For names={someNames(names, language)} language={language} />
+      {names.length > 0 ? <For names={someNames(names, language)} language={language} /> : <p className="desk-alert" role="status">{c.nothingChanges}</p>}
       {kind === "extend" && (
         <label>
           {u.accessEnds}
@@ -123,7 +123,7 @@ export function ManyUsers({ kind, people: chosen, groups, servers, snapshot, onN
       {(kind === "toGroup" || kind === "fromGroup") && (fits.length || kind === "toGroup" ? (
         <label>
           {c.chooseGroup}
-          <select value={group} onChange={(event) => event.target.value === NEW ? onNewGroup(names) : setGroup(event.target.value)}>
+          <select value={group} onChange={(event) => event.target.value === NEW ? onNewGroup(people.map((user) => user.username)) : setGroup(event.target.value)}>
             <option value="">{messages(language).choose}</option>
             {fits.map((item) => <option key={item.name}>{item.name}</option>)}
             {kind === "toGroup" && <option value={NEW}>{c.newGroup}</option>}

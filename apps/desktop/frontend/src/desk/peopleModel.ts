@@ -161,6 +161,12 @@ export const releaseNote = (note: string) => /^From now on this workspace opens 
 export type ManyKind = "extend" | "limit" | "enable" | "disable" | "toGroup" | "fromGroup" | "remove";
 export type LimitChoice = "own" | "default" | "none";
 
+/** The selected people whom the change is about. Core refuses to take somebody out of a group who is not in it. */
+export function affectedNames(kind: ManyKind, people: User[], group: string): string[] {
+  const asked = group && (kind === "toGroup" || kind === "fromGroup");
+  return people.filter((user) => !asked || !!user.groups?.includes(group) === (kind === "fromGroup")).map((user) => user.username);
+}
+
 export function manyRequest(kind: ManyKind, names: string[], choice: { date?: string; limit?: LimitChoice; gb?: string; group?: string }, now = Date.now()): ActionRequest | null {
   if (!names.length) return null;
   const many = (action: string, values: Record<string, string> = {}): ActionRequest => ({ action: `user.many.${action}`, values: { people: peopleList(names), ...values }, arguments: [] });

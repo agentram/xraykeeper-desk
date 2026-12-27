@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { allowNoServer, asksAboutNoServer, changedPeople, datesBefore, difference, endedAlready, gigabytes, groupNameProblem, groupServers, groupValues, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, releaseNote, stopsFor } from "./peopleModel.ts";
+import { affectedNames, allowNoServer, asksAboutNoServer, changedPeople, datesBefore, difference, endedAlready, gigabytes, groupNameProblem, groupServers, groupValues, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, releaseNote, stopsFor } from "./peopleModel.ts";
 import { peopleCopy, peopleCount, peopleProblem, someNames } from "./strings/index.ts";
 import type { Language } from "./strings/index.ts";
 import { accessState } from "./model.ts";
@@ -102,6 +102,14 @@ test("a change of several people is one request", () => {
   assert.deepEqual(ask("fromGroup", { group: "Family" }), { action: "group.users", values: { remove: "anna,boris" }, arguments: ["Family"] });
   assert.equal(ask("toGroup", { group: "" }), null);
   assert.equal(manyRequest("remove", [], {}), null);
+});
+
+test("a group changes only for the selected people whom it concerns", () => {
+  const people = [{ ...core.users[0], username: "anna", groups: ["Family"] }, { ...core.users[0], username: "boris", groups: undefined }] as User[];
+  assert.deepEqual(affectedNames("fromGroup", people, "Family"), ["anna"]);
+  assert.deepEqual(affectedNames("toGroup", people, "Family"), ["boris"]);
+  assert.deepEqual(affectedNames("toGroup", people, ""), ["anna", "boris"]);
+  assert.deepEqual(affectedNames("remove", people, "Family"), ["anna", "boris"]);
 });
 
 test("the preview says what Core does not: who stops, whose date or limit gets worse", () => {

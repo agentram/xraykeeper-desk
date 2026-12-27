@@ -55,7 +55,6 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         platform: ${{ github.event_name != 'workflow_dispatch' && fromJSON('["linux","windows"]') || inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
     env:

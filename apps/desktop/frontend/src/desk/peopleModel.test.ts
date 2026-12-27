@@ -6,7 +6,7 @@ import { peopleCopy, peopleCount, peopleProblem, someNames } from "./strings/ind
 import type { Language } from "./strings/index.ts";
 import { accessState } from "./model.ts";
 import { contextualActions } from "./actions.ts";
-import { filterUsers, userGroups } from "./usersModel.ts";
+import { filterUsers, lastDay, userGroups } from "./usersModel.ts";
 import { emptySnapshot } from "./api.ts";
 import type { Action, Plan } from "./api";
 import type { Group, Server, User } from "../api";
@@ -88,8 +88,9 @@ test("a change of several people is one request", () => {
   const ask = (kind: Parameters<typeof manyRequest>[0], choice = {}) => manyRequest(kind, ["anna", "boris"], choice, now);
   assert.deepEqual(ask("extend", { date: "2030-02-01" }), { action: "user.many.expiry-set", values: { people, date: "2030-02-01" }, arguments: [] });
   assert.deepEqual(ask("extend", { date: "" }), { action: "user.many.expiry-clear", values: { people }, arguments: [] });
-  // Today would cut everybody off at once.
-  assert.equal(ask("extend", { date: "2030-01-01" }), null);
+  // The chosen day is the last one with access, so today is possible and yesterday is not.
+  assert.equal(ask("extend", { date: "2030-01-01" })!.values.date, "2030-01-01");
+  assert.equal(ask("extend", { date: "2029-12-31" }), null);
   assert.deepEqual(ask("limit", { limit: "own", gb: "50" })!.values, { people, "monthly-bytes": "53687091200", enabled: "true" });
   assert.deepEqual(ask("limit", { limit: "default" })!.values, { people, "monthly-bytes": "0", enabled: "true" });
   assert.deepEqual(ask("limit", { limit: "none" })!.values, { people, enabled: "false" });
@@ -119,6 +120,11 @@ test("the preview says what Core does not: who stops, whose date or limit gets w
   const none = { ...boris, username: "none", earliestExpiry: undefined };
   assert.deepEqual(datesBefore([anna, none], "2030-01-01"), { sooner: ["anna"], hadNone: ["none"] });
   assert.deepEqual(datesBefore([anna], "2039-01-01").sooner, []);
+  // Core ends access with the last moment of the chosen day.
+  const ends = { ...anna, earliestExpiry: "2030-02-02T00:00:00Z" };
+  assert.equal(lastDay(ends), "2030-02-01");
+  assert.deepEqual(datesBefore([ends], "2030-02-01").sooner, []);
+  assert.deepEqual(datesBefore([ends], "2030-01-31").sooner, ["anna"]);
   assert.deepEqual(endedAlready([anna, none, { ...boris, earliestExpiry: "2020-01-01T00:00:00Z" }]), ["boris"]);
   const row = (username: string, usedBytes: number | null) => ({ username, usedBytes }) as never;
   const snapshot = { ...emptySnapshot(), servers: [{ serverId: "1", state: "online", users: [row("anna", 10), row("boris", null)] }, { serverId: "2", state: "online", users: [row("anna", 60)] }] };

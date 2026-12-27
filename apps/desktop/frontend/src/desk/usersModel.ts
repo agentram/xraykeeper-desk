@@ -65,6 +65,14 @@ export function daysLeft(user: User, now = Date.now()): number | null {
   return Math.floor((expiry - now) / DAY);
 }
 
+/** When access ends for this last day: the end of the day, UTC. */
+export const endOfDay = (date: string) => Date.parse(`${date}T00:00:00Z`) + DAY;
+/** The last day with access, as YYYY-MM-DD, the same date that somebody chose. */
+export function lastDay(user: User): string {
+  const expiry = user.earliestExpiry ? Date.parse(user.earliestExpiry) : NaN;
+  return Number.isFinite(expiry) ? new Date(expiry - 1).toISOString().slice(0, 10) : "";
+}
+
 export const quotaPresetsGB = [50, 100, 300];
 export const expiryPresetsMonths = [1, 3, 12];
 

@@ -4,7 +4,7 @@ import { ChangeDialog, Presets } from "./ChangeDialog";
 import type { PeopleDialogProps } from "./ChangeDialog";
 import { MAX_LIST, gigabytes, nameList, readPeople } from "./peopleModel";
 import { fill, peopleCopy, peopleCount, someNames, usersCopy } from "./strings";
-import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
+import { endOfDay, expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 
 /** Adds people from a pasted list or a CSV file. Every problem of the list is shown before anybody is added. */
 export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Group[] }) {
@@ -20,7 +20,7 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
   const list = useMemo(() => readPeople(text), [text]);
   const tooLong = tooBig || new TextEncoder().encode(list.csv).length > MAX_LIST;
   const bytes = gb ? gigabytes(gb) : 0;
-  const past = date !== "" && Date.parse(`${date}T00:00:00Z`) <= Date.now();
+  const past = date !== "" && endOfDay(date) <= Date.now();
   const count = peopleCount(list.count, language);
   const values: Record<string, string> = { people: list.csv };
   if (date) values.expiry = date;

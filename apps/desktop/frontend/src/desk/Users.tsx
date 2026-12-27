@@ -4,7 +4,7 @@ import type { Snapshot } from "./api";
 import type { Language } from "./strings";
 import { fill, messages, peopleCopy, peopleCount, serverCount, usersCopy } from "./strings";
 import { accessState, bytes, closestQuota, connectedState, liveRows, timestamp } from "./model";
-import { daysLeft, filterUsers, userFilters } from "./usersModel";
+import { daysLeft, filterUsers, lastDay, userFilters } from "./usersModel";
 import type { UserFilter } from "./usersModel";
 import type { ManyKind } from "./peopleModel";
 import { Signal, Empty } from "./primitives";
@@ -264,7 +264,7 @@ export function Users({
                   </td>
                   <td>
                     <span className={`desk-ends ${ends(user).tone}`}>{ends(user).text}</span>
-                    {user.earliestExpiry && <small>{timestamp(user.earliestExpiry).slice(0, 10)}</small>}
+                    {user.earliestExpiry && <small>{lastDay(user)}</small>}
                   </td>
                   <td>
                     <button

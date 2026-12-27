@@ -4,6 +4,7 @@ import type { Group, ProfileOption, ProfileReason, Server, User } from "../src/a
 import { ENCRYPTED_XHTTP as XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, profilesAfter } from "../src/desk/profileModel";
 import type { CoreProfile, MethodAction } from "../src/desk/profileModel";
 import { readPeople } from "../src/desk/peopleModel";
+import { endOfDay } from "../src/desk/usersModel";
 import type { Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Review, Route, ServerAccess, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
@@ -410,7 +411,7 @@ function applyMany({ action, values }: ActionRequest): Result {
       const name = value("username");
       const group = value("group").replaceAll('"', "");
       circles = circles.map((circle) => (circle.name === group ? { ...circle, people: [...circle.people, name] } : circle));
-      return { username: name, used: 0, quota: (Number(value("quota-bytes")) || 300 * GB) / GB, expiry: value("expiry") ? Date.parse(`${value("expiry")}T00:00:00Z`) : undefined };
+      return { username: name, used: 0, quota: (Number(value("quota-bytes")) || 300 * GB) / GB, expiry: value("expiry") ? endOfDay(value("expiry")) : undefined };
     });
     people = [...people, ...added].sort((a, b) => a.username.localeCompare(b.username));
     return { text: `users added: ${added.length}` };
@@ -421,7 +422,7 @@ function applyMany({ action, values }: ActionRequest): Result {
   }
   for (const person of people.filter((row) => names.includes(row.username))) {
     if (action === "user.many.disable" || action === "user.many.enable") person.disabled = action === "user.many.disable";
-    if (action === "user.many.expiry-set") person.expiry = Date.parse(`${values.date}T00:00:00Z`);
+    if (action === "user.many.expiry-set") person.expiry = endOfDay(values.date);
     if (action === "user.many.expiry-clear") person.expiry = undefined;
     if (action === "user.many.quota-set" && Number(values["monthly-bytes"])) person.quota = Number(values["monthly-bytes"]) / GB;
   }
@@ -445,7 +446,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "user.subscription.create":
       people = [...people, {
         username: name, used: 0, quota: (Number(values["quota-bytes"]) || 300 * GB) / GB,
-        expiry: values.expiry ? Date.parse(`${values.expiry}T00:00:00Z`) : undefined,
+        expiry: values.expiry ? endOfDay(values.expiry) : undefined,
       }].sort((a, b) => a.username.localeCompare(b.username));
       return action === "user.add" ? { text: `user added: ${name}` } : access;
     case "user.link":
@@ -461,7 +462,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
       if (person) person.disabled = action === "user.disable";
       return { text: `user ${action === "user.disable" ? "disabled" : "enabled"}: ${name}` };
     case "user.expiry-set":
-      if (person) person.expiry = Date.parse(`${values.date}T00:00:00Z`);
+      if (person) person.expiry = endOfDay(values.date);
       return { text: `expiry set: ${name} ${values.date}` };
     case "user.expiry-clear":
       if (person) person.expiry = undefined;

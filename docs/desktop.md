@@ -133,7 +133,7 @@ Open a user:
 
 Select people in the list. The box in the first line selects everybody who matches the search and the filters, also those further down. The buttons at the bottom change the end date or the traffic limit, enable or disable access, add to a group, take out of a group, or delete.
 
-All selected people get the same date or limit. The preview says whose access ends sooner than now, who used more than the new limit already, and who can no longer connect to which server. Nothing changes before you select **Apply**.
+All selected people get the same date or limit. The end date is the last day with access, UTC time. The preview says whose access ends sooner than now, who used more than the new limit already, and who can no longer connect to which server. Nothing changes before you select **Apply**.
 
 ### Add people from a list
 

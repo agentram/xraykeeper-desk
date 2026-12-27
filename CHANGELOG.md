@@ -14,6 +14,7 @@ computer together.
   it up (#15).
 - **A note about a new version** says what is new, whether the servers need a deploy and how to update. Desk asks
   GitHub once a day at most, sends nothing about you, installs nothing, and you can turn it off (#23).
+- **The list shows the end date that you chose.** It showed the day after it (#15).
 - After you make the first group, older versions of Desk and the command line cannot open the workspace, also when
   you remove the group later.
 

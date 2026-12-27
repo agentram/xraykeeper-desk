@@ -1,7 +1,7 @@
 import type { Group, Server, User } from "../api";
 import type { ActionRequest, PlanAccess, ServerAccess, Snapshot } from "./api";
 import { liveRows } from "./model.ts";
-import { daysLeft } from "./usersModel.ts";
+import { daysLeft, endOfDay } from "./usersModel.ts";
 
 const cell = (value: string) => (/[",;\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
 
@@ -134,7 +134,7 @@ export function stopsFor(users: User[], servers: Server[]): ServerAccess[] {
 
 /** Whose access ends sooner with a common date, and who had no end date. */
 export function datesBefore(users: User[], date: string) {
-  const end = Date.parse(`${date}T00:00:00Z`);
+  const end = endOfDay(date);
   return {
     sooner: users.filter((user) => user.earliestExpiry && Date.parse(user.earliestExpiry) > end).map((user) => user.username),
     hadNone: users.filter((user) => !user.earliestExpiry).map((user) => user.username),
@@ -173,7 +173,7 @@ export function manyRequest(kind: ManyKind, names: string[], choice: { date?: st
   switch (kind) {
     case "extend":
       if (!choice.date) return many("expiry-clear");
-      return Date.parse(`${choice.date}T00:00:00Z`) > now ? many("expiry-set", { date: choice.date }) : null;
+      return endOfDay(choice.date) > now ? many("expiry-set", { date: choice.date }) : null;
     case "limit": {
       if (choice.limit === "none") return many("quota-set", { enabled: "false" });
       const bytes = choice.limit === "default" ? 0 : gigabytes(choice.gb);

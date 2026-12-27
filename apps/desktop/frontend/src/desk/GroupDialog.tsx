@@ -3,10 +3,13 @@ import type { Group, Server, User } from "../api";
 import type { ActionRequest } from "./api";
 import { ChangeDialog } from "./ChangeDialog";
 import type { PeopleDialogProps } from "./ChangeDialog";
-import { difference, groupNameProblem, groupServers, groupValues, nameList } from "./peopleModel";
+import { chosenNow, difference, groupNameProblem, groupServers, groupValues, nameList } from "./peopleModel";
 import { fill, peopleCopy, peopleCount } from "./strings";
 import type { Language } from "./strings";
 
+/** What was ticked or cleared in the dialog. */
+type Edits = ReadonlyMap<string, boolean>;
+type OnChoice = (name: string, yes: boolean) => void;
 export type GroupKind = "make" | "servers" | "people" | "rename" | "removeGroup";
 
 /** Makes a group or changes its name, servers or people. Each is one change with its own preview. */
@@ -24,15 +27,18 @@ export function GroupDialog({ kind, group, people = [], groups, servers, users, 
 }) {
   const { language } = frame;
   const c = peopleCopy(language);
-  // The group as it was when the dialog opened.
-  const [before] = useState(() => ({
+  // The group as it is now: somebody else can change it while the dialog is open.
+  const current = groups.find((item) => item.name === group?.name) ?? group;
+  const before = {
     name: group?.name ?? "",
-    servers: group?.servers.filter((server) => !server.follows).map((server) => server.name) ?? [],
+    servers: current?.servers.filter((server) => !server.follows).map((server) => server.name) ?? [],
     people: group ? users.filter((user) => user.groups?.includes(group.name)).map((user) => user.username) : [],
-  }));
+  };
   const [name, setName] = useState(before.name);
-  const [chosenServers, setServers] = useState<ReadonlySet<string>>(new Set(before.servers));
-  const [chosenPeople, setPeople] = useState<ReadonlySet<string>>(new Set(group ? before.people : people));
+  const [serverEdits, setServerEdits] = useState<Edits>(new Map());
+  const [peopleEdits, setPeopleEdits] = useState<Edits>(() => new Map(group ? [] : people.map((item) => [item, true])));
+  const chosenServers = chosenNow(before.servers, serverEdits, servers.map((server) => server.name));
+  const chosenPeople = chosenNow(before.people, peopleEdits, users.map((user) => user.username));
   const problem = groupNameProblem(name, groups, before.name);
   const title = { make: c.titleMake, servers: c.titleServers, people: c.titlePeople, rename: c.titleRename, removeGroup: c.titleRemoveGroup }[kind];
   const change = kind === "servers" ? difference(before.servers, chosenServers) : difference(before.people, chosenPeople);
@@ -82,14 +88,14 @@ export function GroupDialog({ kind, group, people = [], groups, servers, users, 
         <fieldset className="desk-choice">
           <legend>{c.chooseServers}</legend>
           {groupServers(servers, before.servers).map(({ server, follows, behind }) => (
-            <Choice key={server.id} name={server.name} chosen={chosenServers} onChange={setServers}
+            <Choice key={server.id} name={server.name} chosen={chosenServers} onChange={(item, yes) => setServerEdits((old) => new Map(old).set(item, yes))}
               hint={behind.length ? fill(c.behind, { names: behind.map((item) => item.name).join(", ") }) : follows.length ? fill(c.follows, { names: follows.map((item) => item.name).join(", ") }) : ""}
               text={server.enabled ? server.name : fill(c.groupOff, { name: server.name })} />
           ))}
           {!chosenServers.size && <small>{c.emptyGroup}</small>}
         </fieldset>
       )}
-      {(kind === "make" || kind === "people") && <PeopleChoice users={users} chosen={chosenPeople} onChange={setPeople} language={language} />}
+      {(kind === "make" || kind === "people") && <PeopleChoice users={users} chosen={chosenPeople} onChange={(item, yes) => setPeopleEdits((old) => new Map(old).set(item, yes))} language={language} />}
     </ChangeDialog>
   );
 }
@@ -99,19 +105,14 @@ function Choice({ name, text = name, hint, chosen, onChange }: {
   text?: string;
   hint?: string;
   chosen: ReadonlySet<string>;
-  onChange: (chosen: ReadonlySet<string>) => void;
+  onChange: OnChoice;
 }) {
   return (
     <label className="desk-check">
       <input
         type="checkbox"
         checked={chosen.has(name)}
-        onChange={(event) => {
-          const next = new Set(chosen);
-          if (event.target.checked) next.add(name);
-          else next.delete(name);
-          onChange(next);
-        }}
+        onChange={(event) => onChange(name, event.target.checked)}
       />
       <span>{text}{hint && <small> {hint}</small>}</span>
     </label>
@@ -124,13 +125,14 @@ const MOST = 100;
 function PeopleChoice({ users, chosen, onChange, language }: {
   users: User[];
   chosen: ReadonlySet<string>;
-  onChange: (chosen: ReadonlySet<string>) => void;
+  onChange: OnChoice;
   language: Language;
 }) {
   const c = peopleCopy(language);
   const [query, setQuery] = useState("");
   // Who was chosen when the dialog opened comes first and keeps the place.
-  const [order] = useState(() => [...users].sort((a, b) => Number(chosen.has(b.username)) - Number(chosen.has(a.username))).map((user) => user.username));
+  const [first] = useState(chosen);
+  const order = [...users].sort((a, b) => Number(first.has(b.username)) - Number(first.has(a.username))).map((user) => user.username);
   const needle = query.trim().toLowerCase();
   const found = needle ? order.filter((name) => name.toLowerCase().includes(needle)) : order;
   return (

@@ -136,6 +136,92 @@ test("a group takes servers away and gives them back, and says so first", async 
 test("the date, the limit and the access of several people change at once", async ({ page }) => {
   await openUsers(page);
   const bar = page.getByRole("region", { name: "Selected: 2 people" });
+test("after a change on another computer the next preview is about the people and the group of now", async ({ page, context }) => {
+  // The first window keeps what it read, as between two reads, until it is told to go on.
+  let holds = false;
+  const seen = new Map<string, string>();
+  await page.route("**/wails/runtime", async (route) => {
+    const call = route.request().postDataJSON()?.args;
+    if (!/\.(Servers|Users|Groups)$/.test(call?.methodName ?? "")) return route.fallback();
+    const key = JSON.stringify([call.methodName, call.args]);
+    if (!holds || !seen.has(key)) seen.set(key, await (await route.fetch()).text());
+    await route.fulfill({ contentType: "application/json", body: seen.get(key) });
+  });
+  const pick = async (where: Page, names: string[], then: string) => {
+    for (const name of names) await where.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
+    await where.getByRole("button", { name: then, exact: true }).click();
+  };
+  await openUsers(page);
+  await page.getByRole("button", { name: "Add a list" }).click();
+  let dialog = page.getByRole("dialog", { name: "Add people from a list" });
+  await dialog.getByRole("textbox", { name: "List of people" }).fill("yan\nzoe");
+  await dialog.getByRole("button", { name: "Check the list" }).click();
+  await apply(dialog, /^Added: 2 people\./);
+  await pick(page, ["anna"], "Add to a group");
+  await page.getByRole("dialog").getByRole("combobox", { name: "Group" }).selectOption("New group…");
+  dialog = page.getByRole("dialog", { name: "New group" });
+  await dialog.getByRole("textbox", { name: "Name of the group" }).fill("Shared");
+  await dialog.getByRole("checkbox", { name: "Primary fixture" }).check();
+  await review(dialog);
+  await dialog.getByRole("checkbox", { name: "Yes, take these servers away from these people" }).check();
+  await apply(dialog);
+  await expect(row(page, "anna")).toContainText("1 server · Shared");
+
+  // Both windows take anna out; one adds boris and the other clara.
+  await page.getByRole("button", { name: "People: Shared" }).click();
+  dialog = page.getByRole("dialog", { name: "People in Shared" });
+  await dialog.getByRole("checkbox", { name: "anna" }).uncheck();
+  await dialog.getByRole("checkbox", { name: "boris" }).check();
+  await review(dialog);
+  await expect(dialog.getByText("Backup fixture: anna can connect from now on.")).toBeVisible();
+  holds = true;
+  const other = await context.newPage();
+  await openUsers(other);
+  await other.getByRole("button", { name: "People: Shared" }).click();
+  const theirs = other.getByRole("dialog", { name: "People in Shared" });
+  await theirs.getByRole("checkbox", { name: "anna" }).uncheck();
+  await theirs.getByRole("checkbox", { name: "clara" }).check();
+  await review(theirs);
+  await theirs.getByRole("checkbox", { name: "Yes, take these servers away from these people" }).check();
+  await apply(theirs);
+  const again = async () => {
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    const button = dialog.getByRole("button", { name: "Review again" });
+    await expect(button).toBeVisible({ timeout: 40_000 });
+    holds = false;
+    await button.click();
+  };
+  await dialog.getByRole("checkbox", { name: "Yes, take these servers away from these people" }).check();
+  await again();
+  await expect(dialog.getByText("Backup fixture: boris can no longer connect. Old links stop working.")).toBeVisible();
+  await expect(dialog.getByText("anna", { exact: false })).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "Yes, take these servers away from these people" }).check();
+  await apply(dialog);
+  await expect(row(page, "anna")).toContainText("2 servers");
+  for (const name of ["boris", "clara"]) await expect(row(page, name)).toContainText("1 server · Shared");
+
+  // One of two people to delete is gone already.
+  await pick(page, ["yan", "zoe"], "Delete");
+  dialog = page.getByRole("dialog", { name: "Delete 2 people" });
+  await dialog.getByRole("textbox", { name: "how many people" }).fill("2");
+  holds = true;
+  await pick(other, ["yan"], "Delete");
+  const gone = other.getByRole("dialog", { name: "Delete 1 person" });
+  await gone.getByRole("textbox", { name: "how many people" }).fill("1");
+  await apply(gone);
+  await again();
+  dialog = page.getByRole("dialog", { name: "Delete 1 person" });
+  await expect(dialog.locator(".desk-names")).toHaveText("For zoe");
+  await dialog.getByRole("textbox", { name: "how many people" }).fill("1");
+  await apply(dialog);
+  await expect(rows(page)).toHaveCount(3);
+  await other.close();
+
+  await page.getByRole("button", { name: "Remove: Shared" }).click();
+  await apply(page.getByRole("dialog", { name: "Remove the group Shared" }));
+  await expect(row(page, "boris")).toContainText("2 servers");
+});
+
   const select = async () => {
     for (const name of ["anna", "boris"]) await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
   };

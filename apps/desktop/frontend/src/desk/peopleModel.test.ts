@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { accessNotes, affectedNames, allowNoServer, askNoServer, asksAboutNoServer, datesBefore, decodeList, difference, disableEffects, enableEffects, gigabytes, groupNameProblem, groupServers, groupValues, limitRange, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, switchedOff, turnsOn } from "./peopleModel.ts";
+import { accessNotes, affectedNames, allowNoServer, askNoServer, asksAboutNoServer, chosenNow, datesBefore, decodeList, difference, disableEffects, enableEffects, gigabytes, groupNameProblem, groupServers, groupValues, limitRange, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, switchedOff, turnsOn } from "./peopleModel.ts";
 import { peopleCopy, peopleCount, peopleProblem, someNames } from "./strings/index.ts";
 import type { Language } from "./strings/index.ts";
 import { accessState } from "./model.ts";
@@ -225,6 +225,10 @@ test("a group is chosen by the entry of its pool, and only the difference is sen
 test("Desk asks before somebody is left without a server, for the actions that can do it", () => {
   for (const id of ["group.create", "group.servers", "group.users", "group.remove", "user.add", "user.many.add", "server.disable", "server.backend.attach", "server.backend.detach"]) assert.ok(asksAboutNoServer(id), id);
   for (const id of ["group.rename", "user.many.rm", "server.remove"]) assert.ok(!asksAboutNoServer(id), id);
+  // The group changed meanwhile: what was ticked and cleared is put on the group of now, and who is gone is left out.
+  const edits = new Map([["x", true], ["a", false], ["gone", true]]);
+  assert.deepEqual([...chosenNow(["a", "b"], edits, ["a", "b", "x"])], ["b", "x"]);
+  assert.deepEqual(difference(["b", "new"], chosenNow(["b", "new"], edits, ["b", "new", "x"])), { add: ["x"], remove: [] });
   assert.deepEqual(allowNoServer({ action: "group.remove", values: { a: "b" }, arguments: ["x"] }).values, { a: "b", "allow-no-server": "true" });
 });
 

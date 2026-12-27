@@ -118,13 +118,15 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
         problem={bytes === null ? c.chooseLimit : ""}
         onChange={setGB}
       />
-      {groups.length > 0 && (
+      {(groups.length > 0 || group) && (
         <label>
           {c.addGroup}
           <select value={group} onChange={(event) => setGroup(event.target.value)}>
             <option value="">{c.addNoGroup}</option>
             {groups.map((item) => <option key={item.name}>{item.name}</option>)}
           </select>
+            {/* A group that is gone stays chosen, and Core says so. */}
+            {group && !groups.some((item) => item.name === group) && <option>{group}</option>}
         </label>
       )}
     </ChangeDialog>

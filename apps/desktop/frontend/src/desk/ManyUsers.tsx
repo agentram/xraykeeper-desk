@@ -28,7 +28,9 @@ export function ManyUsers({ kind, people, groups, snapshot, onNewGroup, onDone, 
   const [gb, setGB] = useState<string | null>(String(quotaPresetsGB[1]));
   const [withOff, setWithOff] = useState(false);
   const fits = groups.filter((group) => kind === "toGroup" || people.some((user) => user.groups?.includes(group.name)));
-  const [group, setGroup] = useState(fits.length === 1 ? fits[0].name : "");
+  const [picked, setGroup] = useState(fits.length === 1 ? fits[0].name : "");
+  // A group can be gone after the data is read again.
+  const group = fits.some((item) => item.name === picked) ? picked : "";
   // A new end date turns access on again, also for people who were switched off on purpose.
   const off = kind === "extend" && date !== null && turnsOn(date) ? switchedOff(people) : [];
   const chosen = withOff || !off.length ? people : people.filter((user) => !off.includes(user.username));

@@ -155,6 +155,17 @@ export const allowNoServer = (request: ActionRequest): ActionRequest => ({ ...re
  * refuses later. Both ways Desk asks again with a yes, shows who it is and lets the person decide.
  */
 export async function askNoServer(request: ActionRequest, ask: (request: ActionRequest) => Promise<Review>): Promise<Review> {
+/** The choice in a dialog: the group as it is now, with what was ticked or cleared there. */
+export function chosenNow(now: Iterable<string>, edits: ReadonlyMap<string, boolean>, known: Iterable<string>): Set<string> {
+  const chosen = new Set(now);
+  const there = new Set(known);
+  for (const [name, yes] of edits) {
+    if (yes && there.has(name)) chosen.add(name);
+    else chosen.delete(name);
+  }
+  return chosen;
+}
+
   if (!asksAboutNoServer(request.action) || request.values["allow-no-server"] === "true") return ask(request);
   let refused: string[] = [];
   try {

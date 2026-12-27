@@ -18,6 +18,8 @@ export interface PeopleDialogProps {
   language: Language;
   panel?: PanelHost;
   onStarted: (job?: Job) => void;
+  /** Reads servers, people and groups now; the dialog gets them before it is done. */
+  onRefresh: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -27,7 +29,7 @@ export interface PeopleDialogProps {
  */
 export function ChangeDialog({
   title, request, lines, immediate = false, typed, preview, quiet = false, words, reviewLabel, problemsTitle, sureText, done, onDone,
-  children, language, panel, onStarted, onClose,
+  children, language, panel, onStarted, onRefresh, onClose,
 }: PeopleDialogProps & {
   title: string;
   /** Null while something is missing in the form. */
@@ -89,6 +91,22 @@ export function ChangeDialog({
     asked.current = true;
     void review();
   }, []);
+  // Something changed since the preview: what Desk shows and asks for is old too, until it is read again.
+  const outdated = useRef(false);
+  const [fresh, setFresh] = useState(0);
+  async function reviewFresh(): Promise<void> {
+    if (!outdated.current) return review();
+    forget();
+    setPlan(null);
+    const done = await read(() => onRefresh().then(() => true));
+    if (!done) return;
+    outdated.current = false;
+    setFresh((n) => n + 1);
+  }
+  useEffect(() => {
+    // By now the request is made from the new data. Without one the form is back, and says what is missing.
+    if (fresh) void review();
+  }, [fresh]);
   async function finish(result: Promise<{ text?: string } | null>) {
     const value = await result;
     if (!value) return;
@@ -109,7 +127,10 @@ export function ChangeDialog({
   const ready = (!number || word.trim() === number) && (!asksLosses || sure.losses) && (!asksNoServer || sure.noServer) && (!sent?.sureText || sure.unusual);
   const showsForm = !plan && !finished && !(immediate && busy);
   const primary = busy || finished ? null
-    : stale ? <button type="button" className="button primary" onClick={() => void review()}>{c.again}</button>
+    : stale ? <button type="button" className="button primary" onClick={() => {
+      outdated.current = true;
+      void reviewFresh();
+    }}>{c.again}</button>
     : ran ? <button type="button" className="button primary" onClick={() => void finish(resume(job.id))}>{c.goOn}</button>
     : plan ? (
       <>
@@ -131,7 +152,7 @@ export function ChangeDialog({
       error={error}
       onClose={close}
       onSubmit={() => {
-        if (!busy && !plan && !finished) void review();
+        if (!busy && !plan && !finished) void reviewFresh();
       }}
       actions={primary}
     >

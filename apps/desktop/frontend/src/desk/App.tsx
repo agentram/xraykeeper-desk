@@ -109,7 +109,7 @@ export function App() {
     servers, users, groups, catalog, jobs, observation, snapshot, busy, readErrors,
     snapshotReady, inventoryReady, version, workerVersion,
     setSnapshot, setObservation,
-    refresh, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
+    refresh, readInventory, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
     retry, onJobChange,
   } = useWorkspace();
   const { status: copyStatus, failed: copyFailed, held, refresh: refreshCopies } = useCopies(
@@ -264,6 +264,7 @@ export function App() {
     language,
     panel: panelHost,
     onStarted: onJobChange,
+    onRefresh: readInventory,
     onClose: () => {
       setPeopleTask(null);
       void refresh();

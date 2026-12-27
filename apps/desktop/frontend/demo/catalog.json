@@ -426,6 +426,44 @@
   "arguments": []
  },
  {
+  "id": "monitor.off",
+  "title": "Turn off monitoring",
+  "area": "servers",
+  "description": "Remove the monitoring from servers",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "monitor.on",
+  "title": "Turn on monitoring",
+  "area": "servers",
+  "description": "Install the monitoring on servers, or change its limits",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "monitor.status",
   "title": "Problems found by servers",
   "area": "servers",

@@ -5,6 +5,8 @@ import { ENCRYPTED_XHTTP as XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_R
 import type { CoreProfile, MethodAction } from "../src/desk/profileModel";
 import { readPeople } from "../src/desk/peopleModel";
 import { endOfDay } from "../src/desk/usersModel";
+import type { LogLine } from "../src/desk/logsModel";
+import type { MonitorRow } from "../src/desk/problemsModel";
 import type { AccessNote, Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Review, Route, ServerAccess, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
@@ -652,11 +654,57 @@ function apply(request: ActionRequest, plan: Plan): Result {
         text: ["NAME STATUS", ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "xraykeeper-telegram-bot"]
           .map((service) => `${service} Up 3 days (healthy)`)].join("\n"),
       };
+    case "logs":
+      return { data: demoLogs(values) };
+    case "monitor.on":
+    case "monitor.off":
+      if (server) watching[server.name] = action === "monitor.on";
+      return { text: `${server?.name}: the monitoring is ${action === "monitor.on" ? "on" : "removed"}` };
+    case "server.free-space":
+      if (server) delete found[server.name];
+      return { text: `${server?.name}: 3 images removed, 4.1 GB freed` };
     case "server.logs":
       return { text: "xraykeeper-xray   started, 26.6.27\nxraykeeper-agent  collecting usage every 60s\nxraykeeper-agent  8 users in sync" };
     default:
       return { text: `Demo: "${plan.title}" finished. The app shows the real output here.` };
   }
+}
+
+// What the servers found themselves. The disk is fine again after the old images are gone.
+const watching: Record<string, boolean> = { frankfurt: true, helsinki: true };
+const found: Record<string, MonitorRow["problems"]> = {
+  helsinki: [{ check: "disk", level: "warning", text: "disk almost full, 12% free on /", started: iso(Date.now() - 0.4 * DAY), next: "xraykeeper server free-space helsinki" }],
+};
+
+function monitors(): { servers: MonitorRow[] } {
+  return {
+    servers: servers.filter((row) => row.enabled && row.deploy !== "never").map((row) => ({
+      server: row.name, state: watching[row.name] ? "works" : "off", problems: (watching[row.name] && found[row.name]) || [],
+    })),
+  };
+}
+
+const logSamples: [number, string, string, boolean?][] = [
+  [2900, "xraykeeper-agent", 'level=info msg="collected statistics" users=8'],
+  [2400, "xray", "[Warning] core: Xray 26.6.27 started"],
+  [1700, "haproxy", "[NOTICE] (1): Loading success."],
+  [1300, "xray", "[Info] proxy/vless/inbound: received request for tcp:[address hidden]:443"],
+  [900, "xraykeeper-agent", 'level=error msg="could not read the statistics, trying again" attempt=1', true],
+  [840, "xraykeeper-agent", 'level=info msg="collected statistics" users=8'],
+  [300, "xray", "[Info] transport/internet/tcp: accepted connection"],
+];
+
+function demoLogs(values: Record<string, string>) {
+  const lines: LogLine[] = servers.filter((row) => row.enabled && row.deploy !== "never").flatMap((row, index) =>
+    logSamples
+      .filter(([, service]) => service !== "haproxy" || row.role === "proxy")
+      .map(([ago, service, text, error]) => ({ server: row.name, service, at: iso(Date.now() - (ago + index * 37) * 1000), text, error })));
+  return {
+    lines: lines
+      .filter((line) => (!values.errors || line.error) && (!values.service || line.service === values.service))
+      .sort((a, b) => a.at.localeCompare(b.at)),
+    older: !values.since, failed: [],
+  };
 }
 
 // Copies of the workspace: made at once, and never written anywhere.
@@ -695,6 +743,7 @@ function answer(method: string, args: any[]): unknown {
     case "DeskSnapshot": return snapshot();
     case "DeskRoutes": return { items: routes(args[0].serverId, args[0].username) };
     case "ObserverStatus": return observer();
+    case "Problems": return monitors();
     case "OperationList": return jobs();
     case "OperationPlan": return makePlan(args[0]);
     case "OperationReview": return review(args[0]);

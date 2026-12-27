@@ -15,7 +15,7 @@ export function readFailure(previous: number): {
     : { failures, report: false, retryAfterMs: readRetryMs * failures };
 }
 
-export type ReadSource = "inventory" | "catalog" | "telemetry" | "history" | "jobs";
+export type ReadSource = "inventory" | "catalog" | "telemetry" | "history" | "jobs" | "problems";
 
 // How often each source is read while Desk is open. The catalog changes only
 // with the worker, so it is read on start, on wake and on request.
@@ -24,11 +24,14 @@ export const readEveryMs: Partial<Record<ReadSource, number>> = {
   telemetry: 5000,
   history: 5000,
   inventory: 30000,
+  // The monitoring of a server looks once a minute (Core 2.6), so asking more often shows nothing new.
+  problems: 60000,
 };
 
 // dueReads returns the sources to read on this tick. While the window is
-// hidden only telemetry is read: each telemetry read keeps automatic checks
-// running, and everything else is refreshed when the window is shown again.
+// hidden only telemetry and problems are read: each telemetry read keeps automatic
+// checks running, a new problem gives a notification, and everything else is
+// refreshed when the window is shown again.
 export function dueReads(
   now: number,
   lastRead: Partial<Record<ReadSource, number>>,
@@ -36,7 +39,7 @@ export function dueReads(
 ): ReadSource[] {
   return (Object.keys(readEveryMs) as ReadSource[]).filter(
     (source) =>
-      (!hidden || source === "telemetry") &&
+      (!hidden || source === "telemetry" || source === "problems") &&
       now - (lastRead[source] ?? -Infinity) >= readEveryMs[source]!,
   );
 }

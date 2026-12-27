@@ -320,6 +320,10 @@ export const releases = {
   open: () => invoke<void>("ReleaseOpen"),
 };
 export const desk = {
+  /** The `data` of `monitor status` for all servers in use. */
+  problems: () => invoke<unknown>("Problems"),
+  notifyReady: () => invoke<void>("NotifyReady"),
+  notify: (id: string, title: string, body: string) => invoke<void>("Notify", id, title, body),
   installAccess: (request: AccessRequest) => invoke<{ identity: string }>("InstallAccess", request),
   catalog: () => invoke<Action[]>("Catalog"),
   plan: (request: ActionRequest) => invoke<Plan>("OperationPlan", request),

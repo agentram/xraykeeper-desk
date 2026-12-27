@@ -24,6 +24,7 @@ export function actionGroup(action: Action): ActionGroup {
     return "connections";
   if (
     id.startsWith("server.monitor.") ||
+    id.startsWith("monitor.") ||
     id.startsWith("observe.policy.") ||
     id === "observe.run"
   )
@@ -36,6 +37,7 @@ export function actionGroup(action: Action): ActionGroup {
       "user.probe",
       "user.diagnose",
       "server.logs",
+      "logs",
       "server.test",
       "server.status",
     ].includes(id)
@@ -102,7 +104,7 @@ export function contextualActions(
     if (server) {
       if (
         action.area !== "servers" ||
-        ["server.add", "server.list", "server.inspect", "server.set-settings"].includes(action.id)
+        ["server.add", "server.list", "server.inspect", "server.set-settings", "logs", "monitor.status"].includes(action.id)
       )
         return false;
       if (actionGroup(action) === "ha" && server.role !== "proxy") return false;

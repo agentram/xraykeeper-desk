@@ -74,6 +74,34 @@ test("a person with many networks gets a new link after a question about the add
   await shot(page, "new-link-ready");
 });
 
+test("the overview shows a problem that a server found, and monitoring is turned on for another one", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Problems found by the servers" });
+  await expect(panel.getByText("The disk is almost full")).toBeVisible();
+  await shot(page, "problems");
+  await panel.getByRole("button", { name: "Turn on monitoring: paris-entry" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByRole("button", { name: "Apply changes" })).toBeVisible();
+  await shot(page, "problems-turn-on");
+  const off = panel.getByText("paris-entry does not look for problems by itself.");
+  await expect(off).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  await expect(off).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("the logs of all servers are one list with filters", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Logs");
+  const lines = page.getByRole("region", { name: "Lines of all servers, times in UTC" });
+  await expect(lines.getByRole("row").first()).toBeVisible({ timeout: 20_000 });
+  await shot(page, "logs");
+  await page.getByRole("checkbox", { name: "Errors only" }).check();
+  await expect(lines.locator("tr:not(.error)")).toHaveCount(0, { timeout: 20_000 });
+  await expect(lines.getByRole("row").first()).toBeVisible();
+  await shot(page, "logs-errors");
+});
+
 test("an address that is not saved is explained with three ways on", async ({ page }) => {
   await page.goto("/");
   await go(page, "Users");

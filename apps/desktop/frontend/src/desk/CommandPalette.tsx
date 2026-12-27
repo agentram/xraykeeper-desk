@@ -7,8 +7,8 @@ import { paletteResults } from "./palette";
 import type { PaletteItem } from "./palette";
 import { Icon } from "./Icons";
 
-export type Screen = "overview" | "users" | "servers" | "activity" | "settings" | "copies";
-const screens: Exclude<Screen, "copies">[] = ["overview", "users", "servers", "activity", "settings"];
+export type Screen = "overview" | "users" | "servers" | "logs" | "activity" | "settings" | "copies";
+const screens: Exclude<Screen, "copies">[] = ["overview", "users", "servers", "logs", "activity", "settings"];
 
 type Entry = PaletteItem & { icon: string; run: () => void };
 

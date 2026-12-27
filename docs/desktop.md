@@ -10,6 +10,8 @@ This guide follows the screens of the app. For the first start, see [installatio
 - [Automatic checks](#automatic-checks)
 - [Backup and recovery](#backup-and-recovery)
 - [High availability](#high-availability)
+- [Problems that servers find](#problems-that-servers-find)
+- [Logs of all servers](#logs-of-all-servers)
 - [Server monitoring](#server-monitoring)
 - [Activity](#activity)
 - [Settings and search](#settings-and-search)
@@ -261,9 +263,23 @@ After you add or remove a pool server, open the entry and select **Apply HA conf
 
 See [how HA works](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md).
 
+## Problems that servers find
+
+A small program on the server looks every minute whether Xray answers, the programs run, and the memory, the disk and the certificate are fine. It also restarts a service that hangs. It opens no port.
+
+- **Turn on monitoring** on the overview installs it. The VPN goes on meanwhile.
+- **Problems found by the servers** on the overview shows each problem with the server, since when, and a button that helps. It is hidden when there is nothing to say. Desk asks once a minute while it is open.
+- A problem that begins while Desk is open gives one notification of the system. The system asks once whether Desk may show them; without the permission Desk works as before.
+- When another computer set up the Telegram messages of a server, Desk changes nothing there. Use that computer, or the terminal with the token of the bot.
+- A server has either this or the monitoring with Prometheus and Grafana, not both.
+
+## Logs of all servers
+
+**Logs** shows what the programs on all servers in use wrote, sorted by time in UTC. Choose only errors, one service or a time, and copy the lines with one button. Desk reads the logs when you open the page, change a filter or press **Read again**, and not in between. Names, addresses and IDs of people are hidden. Check the lines before you send them to somebody else.
+
 ## Server monitoring
 
-Monitoring is optional and runs on the server, also when Desk is closed. Open a server and find **Monitoring**:
+This is the older monitoring with graphs. It is optional and runs on the server, also when Desk is closed. Open a server and find **Monitoring**:
 
 - **Turn on monitoring** starts Prometheus, Alertmanager and Grafana.
 - **Set up Telegram alerts** needs a bot token from BotFather and your numeric Telegram user ID. It deploys the server again.

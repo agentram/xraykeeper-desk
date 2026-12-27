@@ -28,6 +28,7 @@ import (
 
 	"xraykeeper/internal/desktop"
 	"xraykeeper/internal/desktop/fakenode"
+	"xraykeeper/internal/monitor"
 	operations "xraykeeper/internal/operations/api"
 	"xraykeeper/internal/store/local"
 	"xraykeeper/internal/testenv"
@@ -148,11 +149,12 @@ func TestDeskBrowserJourneys(t *testing.T) {
 
 	restoreServer := serveNewComputer(t, ctx, fixture, cfg, nodes, web)
 	peopleServer := servePeople(t, ctx, fixture, cfg, nodes, web)
+	problemsServer := serveProblems(t, ctx, fixture, cfg, nodes, web)
 
 	cmd := exec.CommandContext(ctx, "npm", "run", "e2e")
 	cmd.Dir = "frontend"
 	cmd.Env = append(os.Environ(), "HOME="+home, "XRAYKEEPER_E2E_DESK_URL="+server.URL, "XRAYKEEPER_E2E_NODES_URL="+nodeServer.URL,
-		"XRAYKEEPER_E2E_NEW_URL="+restoreServer.URL, "XRAYKEEPER_E2E_PEOPLE_URL="+peopleServer.URL)
+		"XRAYKEEPER_E2E_NEW_URL="+restoreServer.URL, "XRAYKEEPER_E2E_PEOPLE_URL="+peopleServer.URL, "XRAYKEEPER_E2E_PROBLEMS_URL="+problemsServer.URL)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("%v\n%s", err, nodes.Log())
@@ -209,6 +211,52 @@ func servePeople(t *testing.T, ctx context.Context, fixture string, cfg desktop.
 	})
 	mux.HandleFunc("GET /fixture/release-requests", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(asked.Load())
+	})
+	mux.Handle("POST /wails/runtime", deskRuntime(service))
+	page := httptest.NewServer(mux)
+	t.Cleanup(page.Close)
+	return page
+}
+
+// serveProblems serves Desk with a workspace whose first server has the monitoring of another computer and
+// one problem, and whose second server has no monitoring.
+func serveProblems(t *testing.T, ctx context.Context, fixture string, cfg desktop.Config, nodes *fakenode.Nodes, web fs.FS) *httptest.Server {
+	t.Helper()
+	cfg.DataDir = nodes.Workspace(t, ctx, fixture)
+	service := newDeskService(cfg, t.TempDir(), &memoryKeychain{})
+	if err := service.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+	store, err := local.Open(ctx, cfg.DataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	primary, primaryErr := store.GetServerByName(ctx, "Primary fixture")
+	backup, backupErr := store.GetServerByName(ctx, "Backup fixture")
+	if err := errors.Join(primaryErr, backupErr, store.Close()); err != nil {
+		t.Fatal(err)
+	}
+	problems := []monitor.Problem{{ID: "facts", Level: monitor.Warning, Text: "the monitoring sees only a part",
+		Next: "xraykeeper monitor on <server>", Started: time.Date(2026, 12, 20, 6, 30, 0, 0, time.UTC)}}
+	if err := nodes.SetProblems(primary.Host, problems...); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.FS(web)))
+	done := func(w http.ResponseWriter, err error) {
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+	mux.HandleFunc("POST /fixture/down", func(w http.ResponseWriter, r *http.Request) {
+		done(w, nodes.SetDown(backup.Host, r.URL.Query().Get("on") == "true"))
+	})
+	mux.HandleFunc("POST /fixture/problem", func(w http.ResponseWriter, _ *http.Request) {
+		done(w, nodes.SetProblems(primary.Host, append(problems, monitor.Problem{ID: "xray", Level: monitor.Critical,
+			Text: "Xray does not answer", Next: "xraykeeper server logs <server> --service xray", Started: time.Now().UTC()})...))
 	})
 	mux.Handle("POST /wails/runtime", deskRuntime(service))
 	page := httptest.NewServer(mux)

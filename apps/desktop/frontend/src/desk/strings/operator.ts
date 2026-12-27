@@ -269,6 +269,8 @@ const operatorDescriptions: Record<string, [string, string, string]> = {
   ],
   "server.status": ["Shows the state of XrayKeeper services on the server.", "Показывает состояние служб XrayKeeper на сервере.", "显示服务器上的 XrayKeeper 服务状态。"],
   "server.test": ["Checks SSH access and server requirements.", "Проверяет SSH-доступ и системные требования сервера.", "检查 SSH 访问和服务器系统要求。"],
+  "monitor.on": ["Installs a small program on the server that looks every minute whether everything works, and restarts a service that hangs. It opens no port and sends nothing about people. The VPN goes on.", "Ставит на сервер небольшую программу: она каждую минуту проверяет, всё ли работает, и перезапускает зависшую службу. Она не открывает портов и ничего не сообщает о людях. VPN продолжает работать.", "在服务器上安装一个小程序，每分钟检查一切是否正常，并重启卡住的服务。它不开放端口，也不发送用户信息。VPN 会继续运行。"],
+  "monitor.off": ["Removes the monitoring from the server. Desk then learns nothing from it about problems.", "Убирает мониторинг с сервера. Desk больше не узнает от него о проблемах.", "从服务器移除监控。之后 Desk 将无法从中获知问题。"],
   "server.logs": ["Shows recent log entries from the selected service.", "Показывает последние записи выбранной службы.", "显示所选服务器服务的最近日志。"],
   "server.backup": ["Creates a backup of the workspace and the server runtime.", "Создаёт резервную копию рабочего пространства и компонентов сервера.", "备份工作区和服务器运行组件。"],
   "server.free-space": ["Removes images of earlier versions from the server.", "Удаляет с сервера образы прежних версий.", "删除服务器上旧版本的镜像。"],

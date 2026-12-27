@@ -9,6 +9,8 @@ import { activeOperation, checkLabels, diagnosticChecks, operationProgress, prof
 import { elapsed, jobDuration, jobFraction } from "./operationLog";
 import type { LogEntry } from "./operationLog";
 import { phaseLine } from "./phase";
+import { LogList } from "./Logs";
+import { readLogs } from "./logsModel";
 import { ProfileCheckTable } from "./ProfileCheckTable";
 import { profileChecks } from "./profileModel";
 
@@ -289,8 +291,10 @@ export function OperationOutput({
   const checks = action === "doctor" ? diagnosticChecks(result) : [];
   const profiles = action === "server.profile.list" ? profileRows(result) : [];
   const compared = action === "user.probe" ? profileChecks(result.text) : null;
+  const logs = action === "logs" ? readLogs(result.data) : null;
   return (
     <>
+      {logs && <LogList logs={logs} language={language} />}
       {checks.length > 0 && (
         <div className="table-scroll">
           <table className="desk-table">

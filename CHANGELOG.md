@@ -11,6 +11,12 @@ Embeds Core 2.6.0.
   doubt (#25).
 - **Issue subscription access** shows the present address again instead of making another one. For a subscription from
   an older version Desk explains why it does not know the address and offers three ways (#25).
+- **Problems on the overview.** Servers with the small monitoring of Core 2.6 say what is wrong, since when and what
+  helps, each with a button. A server without it has one line with **Turn on monitoring** (#25).
+- **A notification of the system** when a server finds a new problem while Desk is open: one for each problem. The
+  system asks once for the permission (#25).
+- **Logs of all servers** in one list, on a page of their own: only errors, one service, a time, and a button that
+  copies the lines. A server that does not answer is named with the reason (#25).
 
 ## 0.18.1
 

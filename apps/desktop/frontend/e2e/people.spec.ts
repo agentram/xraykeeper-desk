@@ -478,6 +478,75 @@ test("a server goes out of use after a yes for people who have no other", async 
   await expect(row(page, "anna")).toContainText("No server");
 });
 
+test("a deploy from the methods of a server asks about a person who got it while it was out of use", async ({ page }) => {
+  test.setTimeout(150_000);
+  const lets = async () => (await page.request.get("/fixture/lets?name=dana")).json();
+  await openUsers(page);
+  await page.getByRole("combobox", { name: "Group" }).selectOption("Spare");
+  await page.getByRole("button", { name: "Servers: Spare" }).click();
+  let dialog = page.getByRole("dialog", { name: "Servers of Spare" });
+  await dialog.getByRole("checkbox", { name: "Primary fixture" }).check();
+  await review(dialog);
+  await apply(dialog);
+  await page.getByRole("button", { name: "Add a list" }).click();
+  dialog = page.getByRole("dialog", { name: "Add people from a list" });
+  await dialog.getByRole("textbox", { name: "List of people" }).fill("username;group\ndana;Spare");
+  await dialog.getByRole("button", { name: "Check the list" }).click();
+  await apply(dialog, /^Added: 1 person\./);
+  expect(await lets()).toBe(false);
+
+  await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+  await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Backup fixture", exact: true }) }).click();
+  dialog = page.getByRole("dialog");
+  // The form of an action shows the same before its last button.
+  for (const id of ["server.enable", "server.init", "deploy"]) {
+    if (id === "deploy") await dialog.getByRole("button", { name: /Deploy XrayKeeper release/ }).click();
+    else {
+      await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+      await dialog.getByRole("searchbox", { name: "Find an action" }).fill(id);
+      await dialog.locator(".desk-action-list > button").click();
+    }
+    await expect(dialog.getByText("allow older version")).toHaveCount(0);
+    await dialog.locator("form button[type=submit]").click();
+    await expect(dialog.getByText("Backup fixture: dana can connect from now on.")).toBeVisible();
+    await expect(dialog.getByText("Backup fixture is out of use now", { exact: false })).toHaveCount(id === "server.enable" ? 0 : 1);
+    await shot(page, `action-access-${id}`);
+    await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+    await page.getByRole("button").filter({ has: page.getByRole("heading", { name: "Backup fixture", exact: true }) }).click();
+  }
+
+  const turnOn = async () => {
+    await dialog.getByRole("button", { name: "Turn on: XHTTP + REALITY" }).click();
+    await dialog.getByRole("button", { name: "Turn on and apply" }).click();
+  };
+  const question = dialog.getByRole("region", { name: "This changes who can use which servers" });
+  await turnOn();
+  await expect(question.getByText("Backup fixture: dana can connect from now on.")).toBeVisible({ timeout: 40_000 });
+  await expect(question.getByRole("button", { name: "Go on" })).toBeDisabled();
+  await expect(dialog.getByText("Applying the change to the server")).toHaveCount(0);
+  await shot(page, "method-asks-access");
+  // A no starts nothing, so there is nothing to take back from the server.
+  await question.getByRole("button", { name: "Stop here" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Stopped before a step that changes who can use which servers.");
+  await expect(question).toHaveCount(0);
+  await shot(page, "method-access-stopped");
+  await dialog.getByRole("button", { name: "Take the change back" }).click();
+  await expect(dialog.getByText("The connection methods are as before.", { exact: false })).toBeVisible({ timeout: 40_000 });
+  expect(await lets()).toBe(false);
+
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await turnOn();
+  await question.getByRole("checkbox", { name: "Yes, change who can use these servers" }).check({ timeout: 40_000 });
+  await question.getByRole("button", { name: "Go on" }).click();
+  await expect(dialog.getByText("XHTTP + REALITY is on, and the server uses it.")).toBeVisible({ timeout: 45_000 });
+  expect(await lets()).toBe(true);
+  // Now the server has everybody whom the groups give it, and the next deploy asks nothing.
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await dialog.getByRole("button", { name: "Turn off: XHTTP + REALITY" }).click();
+  await dialog.getByRole("button", { name: "Turn off and apply" }).click();
+  await expect(dialog.getByText("XHTTP + REALITY is off.")).toBeVisible({ timeout: 45_000 });
+});
+
 test("a newer version is a quiet note that can be turned off", async ({ page }) => {
   await openUsers(page);
   await page.getByRole("button", { name: "Version 99.0.0 is out" }).click();

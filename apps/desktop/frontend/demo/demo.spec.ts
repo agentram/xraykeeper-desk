@@ -155,6 +155,24 @@ test("a new server that joins a pool waits until the visitor has seen who gets i
   await expect(dialog.getByRole("heading", { level: 2, name: "XrayKeeper is installed" })).toBeVisible({ timeout: 25_000 });
 });
 
+test("somebody who was deleted is no longer selected", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  for (const name of ["alex", "emma"]) await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
+  await expect(page.getByRole("region", { name: "Selected: 2 people" })).toBeVisible();
+  await page.getByRole("button", { name: "emma", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "More actions", exact: true }).click();
+  await dialog.getByRole("searchbox", { name: "Find an action" }).fill("user.rm");
+  await dialog.locator(".desk-action-list > button").click();
+  await dialog.locator("form button[type=submit]").click();
+  await dialog.locator("footer").getByRole("button", { name: "Back", exact: true }).waitFor();
+  const word = dialog.locator("input:not([type=checkbox])");
+  if (await word.count()) await word.last().fill("emma");
+  await dialog.locator("footer button").last().click();
+  await expect(page.getByRole("region", { name: "Selected: 1 person" })).toBeAttached({ timeout: 25_000 });
+});
+
 test("a visitor adds a list of people after its mistakes are corrected", async ({ page }) => {
   await page.goto("/");
   await go(page, "Users");

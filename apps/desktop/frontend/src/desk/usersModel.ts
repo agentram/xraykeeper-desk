@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 export function userGroups(user: User, snapshot: Snapshot, now = Date.now()): Set<UserFilter> {
   const groups = new Set<UserFilter>(["all"]);
   if (user.eligibleNodes === 0) {
-    groups.add("disabled");
+    groups.add(user.withoutServer ? "attention" : "disabled");
     return groups;
   }
   const rows = liveRows(snapshot, user.username);
@@ -37,6 +37,8 @@ export function filterUsers(
   filter: UserFilter,
   query: string,
   now = Date.now(),
+  /** Only the people of this group of servers; an empty name means the people of no group. */
+  group?: string,
 ) {
   const groups = new Map(users.map((user) => [user.username, userGroups(user, snapshot, now)]));
   const counts = Object.fromEntries(
@@ -49,6 +51,7 @@ export function filterUsers(
   const rows = users.filter(
     (user) =>
       groups.get(user.username)!.has(filter) &&
+      (group === undefined || (group ? user.groups?.includes(group) : !user.groups?.length)) &&
       (!needle || user.username.toLowerCase().includes(needle)),
   );
   return { rows, counts };

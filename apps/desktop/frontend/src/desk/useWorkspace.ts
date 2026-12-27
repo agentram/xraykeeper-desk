@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { backend, emptyObserver, observerBackend } from "../api";
-import type { Server, User } from "../api";
+import type { Group, Server, User } from "../api";
 import { desk, emptySnapshot } from "./api";
 import type { Action, Job, Snapshot } from "./api";
 import { dueReads, readFailure } from "./reads";
@@ -11,6 +11,7 @@ import type { ReadSource } from "./reads";
 export function useWorkspace() {
   const [servers, setServers] = useState<Server[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [catalog, setCatalog] = useState<Action[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [observation, setObservation] = useState(emptyObserver);
@@ -71,7 +72,9 @@ export function useWorkspace() {
         people.push(...page.items);
         cursor = page.nextCursor ?? "";
       } while (cursor);
+      const known = await backend.groups();
       if (mounted.current) {
+        setGroups(known ?? []);
         setServers(nodes);
         setUsers(people);
         setInventoryReady(true);
@@ -166,7 +169,7 @@ export function useWorkspace() {
   }
 
   return {
-    servers, users, catalog, jobs, observation, snapshot, busy, readErrors,
+    servers, users, groups, catalog, jobs, observation, snapshot, busy, readErrors,
     snapshotReady, inventoryReady, version, workerVersion,
     setSnapshot, setObservation,
     refresh, refreshCatalog, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,

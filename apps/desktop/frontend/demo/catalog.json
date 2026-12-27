@@ -104,6 +104,246 @@
   ]
  },
  {
+  "id": "group.create",
+  "title": "Create group",
+  "area": "users",
+  "description": "Create a group with its servers and people",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "servers",
+    "label": "Servers, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "users",
+    "label": "People, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "group",
+    "label": "group",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "group.list",
+  "title": "Groups",
+  "area": "users",
+  "description": "List the groups",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "group.remove",
+  "title": "Remove group",
+  "area": "users",
+  "description": "Remove a group; its people keep their other groups, or get every server",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "group",
+    "label": "group",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "group.rename",
+  "title": "Rename group",
+  "area": "users",
+  "description": "Rename a group",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "group",
+    "label": "group",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "new-name",
+    "label": "new-name",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "group.servers",
+  "title": "Change servers of a group",
+  "area": "users",
+  "description": "Add servers to a group or take them out",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "add",
+    "label": "Servers to add, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "remove",
+    "label": "Servers to take out, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "group",
+    "label": "group",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "group.show",
+  "title": "Group",
+  "area": "users",
+  "description": "Show the servers and the people of a group",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "json",
+    "label": "Print JSON",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "group",
+    "label": "group",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "group.users",
+  "title": "Change people of a group",
+  "area": "users",
+  "description": "Put people into a group or take them out",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "add",
+    "label": "People to put in, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "remove",
+    "label": "People to take out, separated by commas; without another group they get every server",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "group",
+    "label": "group",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "observe.diagnose",
   "title": "Run advanced diagnostics",
   "area": "activity",
@@ -601,6 +841,15 @@
   "destructive": false,
   "fields": [
    {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "backend",
     "label": "Backend vpn server name",
     "type": "string",
@@ -636,6 +885,15 @@
   "mutation": true,
   "destructive": true,
   "fields": [
+   {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "backend",
     "label": "Backend vpn server name",
@@ -911,7 +1169,17 @@
   "description": "Take a server out of use without contacting it",
   "mutation": true,
   "destructive": false,
-  "fields": [],
+  "fields": [
+   {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
   "arguments": [
    {
     "name": "server",
@@ -2261,6 +2529,15 @@
   "destructive": false,
   "fields": [
    {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "email",
     "label": "Email used by Xray stats (shared across servers)",
     "type": "string",
@@ -2275,6 +2552,14 @@
     "required": false,
     "secret": false,
     "advanced": false
+   },
+   {
+    "name": "group",
+    "label": "Groups of the user, separated by commas (default: none, which gives every server)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
    },
    {
     "name": "notes",
@@ -2872,6 +3157,272 @@
   "arguments": []
  },
  {
+  "id": "user.many.add",
+  "title": "Add several users",
+  "area": "users",
+  "description": "Add user",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "allow-no-server",
+    "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "expiry",
+    "label": "Expiry date YYYY-MM-DD",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "group",
+    "label": "Groups of the user, separated by commas (default: none, which gives every server)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "notes",
+    "label": "Notes",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "people",
+    "label": "CSV text with a header line; columns: username, email, uuid, expiry, quota-bytes, group, notes, tags",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "quota-bytes",
+    "label": "Rolling 30d traffic quota in bytes (default 300GB when unset)",
+    "type": "int64",
+    "default": "0",
+    "required": false,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "tags",
+    "label": "Comma separated tags",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.many.disable",
+  "title": "Disable access of several users",
+  "area": "users",
+  "description": "Disable user",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "group",
+    "label": "Groups whose people change, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "people",
+    "label": "Usernames, one in a line",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.many.enable",
+  "title": "Enable access of several users",
+  "area": "users",
+  "description": "Enable user",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "group",
+    "label": "Groups whose people change, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "people",
+    "label": "Usernames, one in a line",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.many.expiry-clear",
+  "title": "Remove access end date of several users",
+  "area": "users",
+  "description": "Clear user expiration date",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "group",
+    "label": "Groups whose people change, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "people",
+    "label": "Usernames, one in a line",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.many.expiry-set",
+  "title": "Set access end date of several users",
+  "area": "users",
+  "description": "Set user expiration date",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "date",
+    "label": "Expiry date YYYY-MM-DD",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "group",
+    "label": "Groups whose people change, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "people",
+    "label": "Usernames, one in a line",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.many.quota-set",
+  "title": "Change traffic limit of several users",
+  "area": "users",
+  "description": "Set per-user rolling 30d quota policy",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "enabled",
+    "label": "Enable rolling 30d quota enforcement for this user",
+    "type": "bool",
+    "default": "true",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "group",
+    "label": "Groups whose people change, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "monthly-bytes",
+    "label": "Rolling 30d quota in bytes (0 uses default 300GB)",
+    "type": "int64",
+    "default": "0",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "monthly-gb",
+    "label": "Rolling 30d quota in GB, using 1024^3 bytes per GB (0 uses default 300GB)",
+    "type": "int64",
+    "default": "0",
+    "required": false,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "people",
+    "label": "Usernames, one in a line",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.many.rm",
+  "title": "Delete several users",
+  "area": "users",
+  "description": "Remove user",
+  "mutation": true,
+  "destructive": true,
+  "fields": [
+   {
+    "name": "group",
+    "label": "Groups whose people change, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "people",
+    "label": "Usernames, one in a line",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
   "id": "user.plan",
   "title": "Review access change",
   "area": "users",
@@ -3316,6 +3867,14 @@
     "required": false,
     "secret": false,
     "advanced": false
+   },
+   {
+    "name": "group",
+    "label": "Groups of the user, separated by commas (default: none, which gives every server)",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
    },
    {
     "name": "plain-xhttp",

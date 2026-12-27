@@ -44,7 +44,7 @@ export function actionGroup(action: Action): ActionGroup {
     /subscription|invite|link|qr|export/.test(id)
   )
     return "delivery";
-  if (id.startsWith("user.")) return "access";
+  if (id.startsWith("user.") || id.startsWith("group.")) return "access";
   if (
     [
       "server.init",
@@ -67,6 +67,7 @@ export function contextualActions(
     if (user) {
       if (action.area !== "users" && action.id !== "observe.diagnose")
         return false;
+      if (/^(group|user\.many)\./.test(action.id)) return false;
       if (
         [
           "user.add",

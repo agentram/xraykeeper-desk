@@ -42,9 +42,11 @@ export function accessState(
     | "partial"
     | "failed"
     | "checking"
+    | "noServer"
     | "unknown";
   tone: Tone;
 } {
+  if (user.withoutServer) return { key: "noServer", tone: "warn" };
   if (user.eligibleNodes === 0)
     return {
       key:

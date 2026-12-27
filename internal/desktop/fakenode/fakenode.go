@@ -288,6 +288,18 @@ func (n *Nodes) SetBroken(broken bool) error {
 	return nil
 }
 
+// SetDown decides whether the node answers at all.
+func (n *Nodes) SetDown(host string, down bool) error {
+	file := filepath.Join(n.state, host, downFile)
+	if down {
+		return os.WriteFile(file, nil, 0o600)
+	}
+	return os.Remove(file)
+}
+
+// downFile exists while a node does not answer.
+const downFile = "down"
+
 // ChangeElsewhere makes the node look as if another computer had changed it: it names a change that
 // no workspace knows, and has one more user.
 func (n *Nodes) ChangeElsewhere(host, username string) error {
@@ -336,6 +348,10 @@ func run(tool string, args []string) int {
 	}
 	host, _, _ = strings.Cut(host, ":")
 	state := os.Getenv(stateVariable)
+	if _, err := os.Stat(filepath.Join(state, host, downFile)); err == nil {
+		fmt.Fprintf(os.Stderr, "ssh: connect to host %s port 22: Connection refused\n", host)
+		return 255
+	}
 	if tool == "scp" {
 		// The worker uploads a rendered config; the fake node only accepts it.
 		return 0

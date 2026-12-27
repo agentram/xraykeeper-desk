@@ -84,4 +84,12 @@ Desk 0.15.0 and later open `~/.xraykeeper` and do not read the old folder `~/.ov
 
 ## Update
 
+Desk shows a note when there is a newer version, with the way that fits your installation. It installs nothing by itself. The first look is a day after the first start; to turn it off, clear **Settings → Tell me about new versions**.
+
+| Desk came from | Update |
+| --- | --- |
+| Homebrew | `brew upgrade --cask xraykeeper-desk` |
+| Scoop | `scoop update xraykeeper-desk` |
+| A download | Download the new package and put it in the place of the old one |
+
 Back up `~/.xraykeeper`, close Desk, then build or download the new version. If you also use the `xraykeeper` command, keep it on the Core version that Desk contains. The [changelog](../CHANGELOG.md) names it. An older version may not read data that a newer one has changed.

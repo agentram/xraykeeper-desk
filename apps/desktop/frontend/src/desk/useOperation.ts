@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { desk } from "./api";
-import type { ActionRequest, Job, Result } from "./api";
+import type { ActionRequest, Job, Plan, Result } from "./api";
 import { requestKey } from "./model";
 import type { PanelHost } from "./panelJobs";
 import { usePanelJobs } from "./usePanelJobs";
@@ -28,13 +28,17 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       alive.current = false;
     };
   }, []);
-  async function run(request: ActionRequest, compared = false): Promise<Result | null> {
+  const run = (request: ActionRequest, compared = false) =>
+    follow(async () => desk.start(await desk.plan(request), requestKey(), compared));
+  /** Starts a plan that the person has seen. The same key again does not start it twice. */
+  const start = (plan: Plan, key: string) => follow(() => desk.start(plan, key));
+  const resume = (id: string) => follow(() => desk.resume(id));
+  async function follow(begin: () => Promise<Job>): Promise<Result | null> {
     setBusy(true);
     setError(null);
     setJob(null);
     try {
-      const plan = await desk.plan(request);
-      const started = await desk.start(plan, requestKey(), compared);
+      const started = await begin();
       if (alive.current) setJob(started);
       shown.started(started);
       onStarted(started);
@@ -76,5 +80,5 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       if (alive.current) setBusy(false);
     }
   }
-  return { run, read, job, busy, error, setError };
+  return { run, start, resume, read, forget: () => setJob(null), job, busy, error, setError };
 }

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { observerBackend } from "../api";
-import type { Server, User } from "../api";
+import type { Group, Server, User } from "../api";
 import { desk } from "./api";
 import type { Job } from "./api";
 import { ServerWizard } from "./ServerWizard";
-import { activityCopy, copiesCopy, fill, uiCopy, operatorCopy, actionName, errorMessage, messages, subscriptionsCopy, usersCopy } from "./strings";
+import { activityCopy, copiesCopy, fill, uiCopy, operatorCopy, actionName, errorMessage, messages, peopleCopy, releaseCopy, subscriptionsCopy, usersCopy } from "./strings";
 import { Subscriptions } from "./Subscriptions";
 import { shareMode } from "./subscriptionModel";
 import { actionValues, diagnosticCode } from "./operator";
@@ -15,9 +15,16 @@ import { PanelJobs, trimToasts } from "./panelJobs";
 import type { PanelHost } from "./panelJobs";
 import { toolName } from "./toolModel";
 import { ActionDialog } from "./ActionDialog";
+import { AddPeople } from "./AddPeople";
 import type { Selection } from "./ActionDialog";
 import { Activity } from "./Activity";
 import { Detail } from "./Detail";
+import { GroupDialog } from "./GroupDialog";
+import type { GroupKind } from "./GroupDialog";
+import { Groups } from "./Groups";
+import { ManyUsers } from "./ManyUsers";
+import type { ManyKind } from "./peopleModel";
+import { ReleaseDialog, ReleaseSetting, useRelease } from "./ReleaseNote";
 import { Overview } from "./Overview";
 import type { Notice } from "./Overview";
 import { shareDefaults } from "./usersModel";
@@ -58,6 +65,12 @@ const serverTasks = { settings: ServerSettings, takeOver: TakeOver, certificate:
 /** Both actions of a pair open the same dialog, so a search lists one of them. */
 const sameDialog = ["server.set-settings", "subscription.info"];
 
+/** Changes of several people and of groups. */
+type PeopleTask =
+  | { kind: "many"; many: ManyKind; people: User[] }
+  | { kind: "add" }
+  | { kind: "group"; change: GroupKind; group?: Group; people?: string[] };
+
 type View = "overview" | "users" | "servers" | "activity";
 function preference(key: string, fallback: string): string {
   try {
@@ -79,6 +92,11 @@ export function App() {
   const [settings, setSettings] = useState(false);
   const [palette, setPalette] = useState(false);
   const [task, setTask] = useState<{ kind: (typeof tasks)[string]; action: string; server?: string; profile?: string } | null>(null);
+  const [peopleTask, setPeopleTask] = useState<PeopleTask | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [groupFilter, setGroupFilter] = useState<string>();
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const { status: release, refresh: refreshRelease } = useRelease();
   const [copyOpen, setCopyOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -88,7 +106,7 @@ export function App() {
     null,
   );
   const {
-    servers, users, catalog, jobs, observation, snapshot, busy, readErrors,
+    servers, users, groups, catalog, jobs, observation, snapshot, busy, readErrors,
     snapshotReady, inventoryReady, version, workerVersion,
     setSnapshot, setObservation,
     refresh, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
@@ -192,6 +210,14 @@ export function App() {
       setView("users");
       return;
     }
+    if (/^(group|user\.many)\./.test(value.action.id)) {
+      setSelection(null);
+      if (value.action.id === "group.create") setPeopleTask({ kind: "group", change: "make" });
+      else if (value.action.id === "user.many.add") setPeopleTask({ kind: "add" });
+      // The list of users has the groups, and people are selected there.
+      else setView("users");
+      return;
+    }
     const kind = tasks[value.action.id];
     const server = value.arguments?.[0] || value.values?.server || undefined;
     const profile = value.arguments?.[1] || undefined;
@@ -223,6 +249,18 @@ export function App() {
   }
   const ServerTask = task && task.kind !== "info" && task.kind !== "profile" ? serverTasks[task.kind] : null;
   const cc = copiesCopy(language);
+  const rc = releaseCopy(language);
+  const newVersion = release?.on ? release.latest : undefined;
+  const canGroup = catalog.some((action) => action.id === "group.create");
+  const peopleFrame = {
+    language,
+    panel: panelHost,
+    onStarted: onJobChange,
+    onClose: () => {
+      setPeopleTask(null);
+      void refresh();
+    },
+  };
   const canRestore = copyStatus !== null && !servers.length && !users.length;
   const syncAction = catalog.find((action) => action.id === "subscription.sync");
   const notice = copyNotice(copyStatus, servers.length);
@@ -307,6 +345,7 @@ export function App() {
             <Icon name="settings" />
             {t.settings}
           </button>
+          {newVersion && <button className="desk-new-version" onClick={() => setReleaseOpen(true)}>{fill(rc.note, { version: newVersion })}</button>}
           <small>XrayKeeper Desk {version}</small>
         </div>
       </aside>
@@ -364,6 +403,11 @@ export function App() {
                     >
                       ＋ {usersCopy(language).createAndShare}
                     </button>
+                    {catalog.some((action) => action.id === "user.many.add") && (
+                      <button className="button" disabled={!servers.some((server) => server.enabled)} onClick={() => choose("user.many.add")}>
+                        {peopleCopy(language).addButton}
+                      </button>
+                    )}
                     {createAction === "user.subscription.create" ? (
                       <button className="button" onClick={() => choose("user.add")}>
                         {subscriptionsCopy(language).directAccess}
@@ -440,10 +484,25 @@ export function App() {
                 canChoose={(id) => catalog.some((action) => action.id === id)}
                 onChoose={(id, values, args) => choose(id, values, args)}
               />
+              {canGroup && servers.length > 0 && (
+                <Groups
+                  groups={groups}
+                  servers={servers}
+                  language={language}
+                  onChange={(change, group) => setPeopleTask({ kind: "group", change, group })}
+                  onShow={setGroupFilter}
+                />
+              )}
               <Users
                 language={language}
                 users={users}
                 servers={servers}
+                groups={groups}
+                group={!groupFilter || groups.some((group) => group.name === groupFilter) ? groupFilter : undefined}
+                onGroup={setGroupFilter}
+                selected={selected}
+                onSelect={setSelected}
+                onMany={catalog.some((action) => action.id === "user.many.rm") ? (many, people) => setPeopleTask({ kind: "many", many, people }) : undefined}
                 snapshot={visibleSnapshot}
                 onOpen={(user) => setDetail({ user })}
                 onAdd={() => choose(createAction)}
@@ -522,6 +581,7 @@ export function App() {
           language={language}
           servers={servers}
           users={users}
+          groups={groups}
           jobs={jobs}
           updatesUnavailable={"jobs" in readErrors}
           workerVersion={workerVersion}
@@ -583,6 +643,10 @@ export function App() {
           onRefresh={() => void refreshSnapshot()}
           onClose={() => setDetail(null)}
           onStarted={onJobChange}
+          onGroup={canGroup ? (many, user) => {
+            setDetail(null);
+            setPeopleTask({ kind: "many", many, people: [user] });
+          } : undefined}
           panel={panelHost}
         />
       )}
@@ -627,6 +691,33 @@ export function App() {
           onClose={() => setTask(null)}
         />
       )}
+      {peopleTask?.kind === "many" && (
+        <ManyUsers
+          key={peopleTask.many}
+          {...peopleFrame}
+          kind={peopleTask.many}
+          people={peopleTask.people}
+          groups={groups}
+          servers={servers}
+          snapshot={visibleSnapshot}
+          onNewGroup={(people) => setPeopleTask({ kind: "group", change: "make", people })}
+          onDone={() => setSelected(new Set())}
+        />
+      )}
+      {peopleTask?.kind === "add" && <AddPeople {...peopleFrame} groups={groups} />}
+      {peopleTask?.kind === "group" && (
+        <GroupDialog
+          {...peopleFrame}
+          kind={peopleTask.change}
+          group={peopleTask.group}
+          people={peopleTask.people}
+          groups={groups}
+          servers={servers}
+          users={users}
+          onDone={() => peopleTask.people && setSelected(new Set())}
+        />
+      )}
+      {releaseOpen && release?.latest && <ReleaseDialog status={release} version={version} language={language} onClose={() => setReleaseOpen(false)} />}
       {copyOpen && copyStatus && (
         <CopyDialog
           status={copyStatus}
@@ -705,6 +796,12 @@ export function App() {
               </p>
               <button className="button" onClick={openCopies}>{cc.noticeLook}: {cc.title}</button>
             </section>
+          )}
+          {release?.available && (
+            <ReleaseSetting status={release} language={language} onChanged={() => void refreshRelease()} onOpen={() => {
+              setSettings(false);
+              setReleaseOpen(true);
+            }} />
           )}
           <section>
             <h3>{t.tools}</h3>

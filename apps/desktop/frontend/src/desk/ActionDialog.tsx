@@ -5,10 +5,12 @@ import { asksToCompare, sendsSubscriptions } from "./copyModel";
 import type { Held } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
-import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
+import { AccessPreview } from "./AccessPreview";
+import { allowNoServer, asksAboutNoServer, nameList } from "./peopleModel";
+import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
-import type { Server, User } from "../api";
+import type { Group, Server, User } from "../api";
 import { desk } from "./api";
 import type { Action, Job, Plan, Result, Field } from "./api";
 import type { Language } from "./strings";
@@ -31,6 +33,7 @@ export function ActionDialog({
   language,
   servers,
   users,
+  groups,
   jobs,
   onClose,
   onStarted,
@@ -50,6 +53,7 @@ export function ActionDialog({
   language: Language;
   servers: Server[];
   users: User[];
+  groups: Group[];
   jobs: Job[];
   onClose: () => void;
   onStarted: (job?: Job) => void;
@@ -87,6 +91,8 @@ export function ActionDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [confirmation, setConfirmation] = useState("");
+  // Somebody would be left without a server.
+  const [accepted, setAccepted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [compared, setCompared] = useState(selection.compared === true);
   // The host knows better than the page that subscriptions wait.
@@ -230,11 +236,13 @@ export function ActionDialog({
     try {
       const input = { ...values };
       if (action.id === "server.cleanup") input.confirm = "CLEANUP";
-      const created = await desk.plan({
-        action: action.id,
-        values: input,
-        arguments: args,
+      const request = { action: action.id, values: input, arguments: args };
+      const created = await desk.plan(request).catch((failure) => {
+        // Core stops here. The preview names these people and asks for a yes.
+        if (diagnosticCode(failure) !== "PERSON_WITHOUT_SERVER" || !asksAboutNoServer(action.id)) throw failure;
+        return desk.plan(allowNoServer(request));
       });
+      setAccepted(false);
       setPlan(created);
       if (!created.mutation) {
         const started = await desk.start(created, key.current);
@@ -445,6 +453,18 @@ export function ActionDialog({
         </label>
       );
     }
+    if (field.name === "group") {
+      const chosen = groups.find((group) => nameList([group.name]) === value);
+      return (
+        <label key={field.name}>
+          {peopleCopy(language).addGroup}
+          <select value={chosen?.name ?? ""} onChange={(event) => change(event.target.value && nameList([event.target.value]))}>
+            <option value="">{peopleCopy(language).addNoGroup}</option>
+            {groups.map((group) => <option key={group.name}>{group.name}</option>)}
+          </select>
+        </label>
+      );
+    }
     if (field.type === "bool")
       return (
         <label key={field.name} className="desk-check">
@@ -536,15 +556,17 @@ export function ActionDialog({
     "date",
   ];
   const showField = (field: Field) =>
-    !field.advanced || field.name === "server" || field.name === "username";
-  const basic = action.fields
+    !field.advanced || ["server", "username", "group"].includes(field.name);
+  // Desk asks about people without a server itself, with their names. Without groups there is nothing to choose.
+  const offered = action.fields.filter((field) => field.name !== "allow-no-server" && (field.name !== "group" || groups.length > 0));
+  const basic = offered
     .filter(showField)
     .sort(
       (a, b) =>
         (order.includes(a.name) ? order.indexOf(a.name) : 99) -
         (order.includes(b.name) ? order.indexOf(b.name) : 99),
     );
-  const advanced = action.fields.filter(
+  const advanced = offered.filter(
     (field) => !showField(field) && field.name !== "confirm",
   );
   // What the user came for. When it is ready it goes above the log and the servers.
@@ -711,6 +733,7 @@ export function ActionDialog({
                   (field) =>
                     !field.secret &&
                     values[field.name] !== undefined &&
+                    (field.name !== "group" || values.group !== "") &&
                     field.name !== "confirm",
                 )
                 .map((field) => (
@@ -724,6 +747,13 @@ export function ActionDialog({
                   </div>
                 ))}
             </dl>
+            <AccessPreview access={plan.access} language={language} quiet />
+            {!!plan.access?.withoutServerTotal && (
+              <label className="desk-check">
+                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                {peopleCopy(language).sureNoServer}
+              </label>
+            )}
             <h3>{t.affected}</h3>
             <ul className="desk-targets">
               {plan.targets.map((target) => (
@@ -761,6 +791,7 @@ export function ActionDialog({
               disabled={
                 busy ||
                 (mustCompare && !compared) ||
+                (!!plan.access?.withoutServerTotal && !accepted) ||
                 ((plan?.destructive ?? action.destructive) &&
                   confirmation !== word)
               }

@@ -3,7 +3,7 @@ import type { Server, User } from "../api";
 import { desk } from "./api";
 import type { Action, Job, Route, Snapshot, UserLive } from "./api";
 import type { Language } from "./strings";
-import { actionName, messages, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
+import { actionName, messages, peopleCopy, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
 import { bytes, connectedState, isRecent, liveRows, timestamp } from "./model";
 import { ActionBrowser } from "./ActionBrowser";
 import { contextualActions } from "./actions";
@@ -29,6 +29,7 @@ export function Detail({
   onRefresh,
   onClose,
   onStarted,
+  onGroup,
   panel,
 }: {
   language: Language;
@@ -41,6 +42,8 @@ export function Detail({
   onRefresh: () => void;
   onClose: () => void;
   onStarted?: (job: Job) => void;
+  /** Puts the person into a group or takes them out; absent when Core has no groups. */
+  onGroup?: (kind: "toGroup" | "fromGroup", user: User) => void;
   panel?: PanelHost;
 }) {
   const shown = usePanelJobs(panel);
@@ -176,6 +179,16 @@ export function Detail({
             {uiCopy(language).more} <span aria-hidden>⌄</span>
           </button>
         </div>
+        {user && onGroup && (
+          <section className="desk-person-groups">
+            <h3>{peopleCopy(language).groups}</h3>
+            <p>{user.groups?.length ? user.groups.join(", ") : peopleCopy(language).inNoGroup}</p>
+            <div>
+              <button className="button" onClick={() => onGroup("toGroup", user)}>{peopleCopy(language).toGroup}</button>
+              {!!user.groups?.length && <button className="button" onClick={() => onGroup("fromGroup", user)}>{peopleCopy(language).fromGroup}</button>}
+            </div>
+          </section>
+        )}
         {server && maintenance.some((id) => catalog.some((action) => action.id === id)) && (
           <section className="desk-maintenance">
             <h3>{uiCopy(language).maintenance}</h3>

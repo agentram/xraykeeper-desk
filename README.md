@@ -64,7 +64,8 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 
 ## What it does
 
-- **Users:** traffic limits, end dates, links, QR codes and one-time setup codes.
+- **Users:** traffic limits, end dates, links, QR codes and one-time setup codes, for one person or for many at once.
+- **Groups:** choose who can use which servers.
 - **Subscriptions:** one link that keeps a person's list of servers up to date.
 - **Checks:** tests real access to every server while Desk is open.
 - **Connection methods:** turn on a spare one for networks that block the first, and compare which works best.

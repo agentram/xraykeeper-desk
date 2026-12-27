@@ -34,6 +34,42 @@ export interface Plan {
   stopOnFailure?: boolean;
   mutation: boolean;
   createdAt: string;
+  /** Who gets or loses a server; absent when nobody does. */
+  access?: PlanAccess;
+}
+export interface PlanAccess {
+  gains?: ServerAccess[];
+  losses?: ServerAccess[];
+  /** People without any server after the change. */
+  withoutServer?: string[];
+  withoutServerTotal?: number;
+  notes?: string[];
+}
+export interface ServerAccess {
+  serverId: string;
+  server: string;
+  inUse: boolean;
+  /** Core names a hundred people at most. */
+  people: string[];
+  total: number;
+}
+/** A plan, or everything that is wrong with the list of people in the request. */
+export interface Review {
+  plan?: Plan;
+  code?: string;
+  problems?: string[];
+}
+/** What Desk knows about a newer version. */
+export interface ReleaseStatus {
+  /** False for a build without a version of its own. */
+  available: boolean;
+  on: boolean;
+  /** Empty when there is nothing newer. */
+  latest?: string;
+  news?: string[] | null;
+  /** Whether the servers need a deploy after the update; empty when the release does not say it. */
+  servers?: "yes" | "no" | "";
+  installed: "homebrew" | "scoop" | "download" | "";
 }
 export interface Job {
   cancellable?: boolean;
@@ -255,10 +291,16 @@ export function onRestoreRunning(callback: () => void): () => void {
     stop();
   };
 }
+export const releases = {
+  status: () => invoke<ReleaseStatus>("ReleaseStatus"),
+  configure: (on: boolean) => invoke<void>("ReleaseConfigure", on),
+  open: () => invoke<void>("ReleaseOpen"),
+};
 export const desk = {
   installAccess: (request: AccessRequest) => invoke<{ identity: string }>("InstallAccess", request),
   catalog: () => invoke<Action[]>("Catalog"),
   plan: (request: ActionRequest) => invoke<Plan>("OperationPlan", request),
+  review: (request: ActionRequest) => invoke<Review>("OperationReview", request),
   /** `compared`: the person compared the list of users, so subscriptions that wait may go. */
   start: (plan: Plan, key: string, compared = false) =>
     invoke<Job>("OperationStart", {

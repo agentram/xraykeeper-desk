@@ -2,6 +2,7 @@ import { codeTexts } from "./codes.ts";
 import { uiCopy } from "./ui.ts";
 import { operatorCopy } from "./operator.ts";
 import { actionLabels } from "./actions.ts";
+import { peopleCopy } from "./people.ts";
 export type Language = "en" | "ru" | "zh";
 const en = {
   missingAssignments:
@@ -75,6 +76,7 @@ const en = {
   checking: "Checking…",
   disabled: "Access disabled",
   expired: "Access expired",
+  noServer: "No server",
   blocked: "Traffic limit reached",
   noData: "No data yet",
   traffic: "Traffic used",
@@ -278,6 +280,7 @@ const ru: Messages = {
   checking: "Проверяем…",
   disabled: "Доступ отключён",
   expired: "Срок доступа истёк",
+  noServer: "Нет сервера",
   blocked: "Лимит трафика исчерпан",
   noData: "Данных пока нет",
   traffic: "Использовано",
@@ -475,6 +478,7 @@ const zh: Messages = {
   checking: "正在检查…",
   disabled: "访问已停用",
   expired: "访问已过期",
+  noServer: "没有服务器",
   blocked: "流量额度已用完",
   noData: "暂无数据",
   traffic: "已用流量",
@@ -707,6 +711,7 @@ export function fieldName(name: string, language: Language): string {
   const t = messages(language);
   const names: Record<string, string> = {
     username: t.user,
+    group: peopleCopy(language).addGroup,
     name: t.name,
     host: t.address,
     domain: t.domain,

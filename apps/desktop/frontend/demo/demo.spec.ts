@@ -93,3 +93,68 @@ test("the demo carries the licenses of its libraries", async ({ request }) => {
   const text = await (await request.get("/licenses.md")).text();
   for (const name of ["react", "react-dom", "scheduler"]) expect(text).toContain(`## ${name} - `);
 });
+
+test("a visitor limits people to servers with a group and sees who loses what first", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  await expect(page.getByText("There are no groups, so everybody can use every server.", { exact: false })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select alex" }).check();
+  await page.getByRole("checkbox", { name: "Select emma" }).check();
+  await page.getByRole("button", { name: "Add to a group" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Group" }).selectOption("New group…");
+  await expect(dialog.getByRole("heading", { name: "New group" })).toBeVisible();
+  await expect(dialog.getByText("Chosen: 2 people")).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Name of the group" }).fill("Family");
+  // The servers behind an HA entry are not a choice of their own.
+  await expect(dialog.getByRole("checkbox", { name: "frankfurt", exact: true })).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "helsinki" }).check();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByText("paris-entry: alex, emma can no longer connect.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("opens only in XrayKeeper 2.4.0 or later", { exact: false })).toBeVisible();
+  const apply = dialog.getByRole("button", { name: "Apply" });
+  await expect(apply).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Yes, take these servers away" }).check();
+  await apply.click();
+  await expect(dialog.getByText("Done. The change is on the servers.")).toBeVisible({ timeout: 25_000 });
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "emma" }).filter({ hasText: "1 server · Family" })).toBeVisible();
+  await page.getByRole("button", { name: "Show the people of Family" }).click();
+  await expect(page.locator(".desk-users-table tbody tr")).toHaveCount(2);
+});
+
+test("a visitor adds a list of people after its mistakes are corrected", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  await page.getByRole("button", { name: "Add a list" }).click();
+  const dialog = page.getByRole("dialog");
+  const list = dialog.getByRole("textbox", { name: "List of people" });
+  await list.fill("mark\n\nalex\nmark");
+  await dialog.getByRole("button", { name: "Check the list" }).click();
+  // Lines as in the field, with the empty one.
+  await expect(dialog.getByRole("alert").getByRole("listitem")).toHaveText(["Line 3: alex exists already, on helsinki", "Line 4: mark is in the list twice"]);
+  await list.fill("mark\njulia");
+  await dialog.getByRole("button", { name: "Check the list" }).click();
+  await expect(dialog.getByText("2 people will be added: mark, julia")).toBeVisible();
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog.getByText("Added: 2 people.", { exact: false })).toBeVisible({ timeout: 25_000 });
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("button", { name: "julia", exact: true })).toBeVisible();
+});
+
+test("a thousand people: a part of the list is drawn, and all can be selected", async ({ page }) => {
+  await page.goto("/?people=1000");
+  await go(page, "Users");
+  const rows = page.locator(".desk-users-table tbody tr");
+  await expect(rows).toHaveCount(100);
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => rows.count()).toBeGreaterThan(100);
+  await page.getByRole("checkbox", { name: "Select everybody in this list (1000)" }).check();
+  await page.getByRole("region", { name: "Selected: 1000 people" }).getByRole("button", { name: "Delete" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("helsinki: alex, daniel, emma, lucas, mia, noah, olivia, sofia and 992 more can no longer connect.", { exact: false })).toBeVisible();
+  const apply = dialog.getByRole("button", { name: "Apply" });
+  await expect(apply).toBeDisabled();
+  await dialog.getByRole("textbox", { name: "how many people" }).fill("1000");
+  await expect(apply).toBeEnabled();
+});

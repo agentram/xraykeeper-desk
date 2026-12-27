@@ -106,7 +106,7 @@ Two computers can manage one server, for example after you restored a copy. When
 
 ![Users](screenshots/users.png)
 
-A user exists on **all enabled servers**. A traffic limit counts separately on each server, over the last 30 days.
+A user can use **all enabled servers**, unless a [group](#groups) limits that. A traffic limit counts separately on each server, over the last 30 days.
 
 ### Create access
 
@@ -126,7 +126,37 @@ Open a user:
 
 - **Share access** shows the link and QR code again.
 - **Check VPN connection** tests this person's access from your computer.
+- **Groups** shows the groups of this person and changes them.
 - **More actions** changes the limit or the end date, turns access off and on, or deletes the user.
+
+### Change several people at once
+
+Select people in the list. The box in the first line selects everybody who matches the search and the filters, also those further down. The buttons at the bottom change the end date or the traffic limit, enable or disable access, add to a group, take out of a group, or delete.
+
+All selected people get the same date or limit. The preview says whose access ends sooner than now, who used more than the new limit already, and who can no longer connect to which server. Nothing changes before you select **Apply**.
+
+### Add people from a list
+
+Select **Add a list** and paste the names, one in a line, or choose a CSV file. A table also works, for example:
+
+```csv
+username,expiry,group
+anna,2030-12-31,Family
+boris,,
+```
+
+The columns can be `username`, `email`, `expiry`, `quota-bytes`, `group`, `notes`, `tags` and `uuid`; only `username` is needed. The end date, the limit and the group in the dialog count for empty cells. Desk checks the whole list first and shows up to 20 mistakes with their lines. It adds everybody or nobody.
+
+### Groups
+
+Without groups, everybody can use every server. A group has servers and people, and its people can use only its servers. Somebody in several groups can use the servers of all of them.
+
+- **Whoever is in no group uses every server.** So taking somebody out of the last group, or removing the group, gives this person all servers.
+- **Make a group** asks for a name, servers and people. **People**, **Servers**, **Rename** and **Remove** change it.
+- The preview shows who gets and who loses which server. Losing a server stops the old links to it.
+- When somebody would have no server at all, Desk names this person and asks you to confirm. The person stays in the list and can connect again after you add a server.
+- The servers behind an HA entry server come with the entry.
+- After the first group, the workspace opens only in Desk 0.18.0 and XrayKeeper 2.4.0 or later, also when you remove the last group. Update every computer first.
 
 **Access**, **Connected now** and **Traffic used** are separate facts. "No active connection" does not mean that access is broken, and an unknown value is not zero.
 
@@ -241,6 +271,7 @@ Activity keeps every operation with the result for each server. Open **View resu
 - **Language:** English, Russian or Chinese.
 - **Appearance:** dark or light.
 - **Diagnostic tools:** download the tools for automatic checks and advanced diagnostics.
+- **New versions:** Desk asks GitHub once a day at most whether there is a newer version and shows a note under **Settings**. It says what is new, whether the servers need a deploy and how to update. The request has nothing about you or your servers. Clear the box to turn it off.
 - **Advanced settings:** a searchable list of all actions, including rare ones.
 
 `⌘K` on a Mac, or `Ctrl K` on Windows and Linux, opens a search for screens and actions. An action's panel shows the same operation as an `xraykeeper` command.

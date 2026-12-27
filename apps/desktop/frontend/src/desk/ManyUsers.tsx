@@ -6,7 +6,7 @@ import { ChangeDialog, ChoiceField, For } from "./ChangeDialog";
 import type { PeopleDialogProps } from "./ChangeDialog";
 import { affectedNames, datesBefore, disableEffects, enableEffects, gigabytes, manyRequest, overLimit, switchedOff, turnsOn } from "./peopleModel";
 import type { LimitChoice, ManyKind } from "./peopleModel";
-import { fill, messages, peopleCopy, peopleCount, someNames, usersCopy } from "./strings";
+import { fill, messages, peopleCopy, peopleCount, usersCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 
 /** One change for all selected people, with one preview. */
@@ -91,13 +91,13 @@ export function ManyUsers({ kind, people, groups, snapshot, onNewGroup, onDone, 
       typed={kind === "remove" ? String(names.length) : undefined}
       preview={
         <>
-          <For names={someNames(names, language)} language={language} />
+          <For names={names} language={language} />
           {effects && <ul className="desk-effects">{effects}</ul>}
         </>
       }
       onDone={() => onDone(names)}
     >
-      {names.length > 0 ? <For names={someNames(names, language)} language={language} /> : !off.length && <p className="desk-alert" role="status">{c.nothingChanges}</p>}
+      {names.length > 0 ? <For names={names} language={language} /> : !off.length && <p className="desk-alert" role="status">{c.nothingChanges}</p>}
       {kind === "extend" && (
         <>
           <ChoiceField

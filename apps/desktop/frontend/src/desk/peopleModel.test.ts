@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { accessNotes, affectedNames, allowNoServer, askNoServer, asksAboutNoServer, datesBefore, decodeList, difference, disableEffects, enableEffects, gigabytes, groupNameProblem, groupServers, groupValues, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, switchedOff, turnsOn } from "./peopleModel.ts";
+import { accessNotes, affectedNames, allowNoServer, askNoServer, asksAboutNoServer, datesBefore, decodeList, difference, disableEffects, enableEffects, gigabytes, groupNameProblem, groupServers, groupValues, limitRange, manyRequest, nameList, overLimit, ownLine, peopleList, readPeople, switchedOff, turnsOn } from "./peopleModel.ts";
 import { peopleCopy, peopleCount, peopleProblem, someNames } from "./strings/index.ts";
 import type { Language } from "./strings/index.ts";
 import { accessState } from "./model.ts";
@@ -51,6 +51,15 @@ test("a list copied from a page has the spaces that Core knows", () => {
 test("Desk counts the people who have values of their own in the list", () => {
   assert.deepEqual(readPeople("username,Expiry,quota_bytes,group\nanna,2040-01-01,,\nboris,,5,Family\nclara,2041-01-01,,\n").own, { expiry: 2, "quota-bytes": 1, group: 1 });
   assert.deepEqual(readPeople("anna\nboris").own, { expiry: 0, "quota-bytes": 0, group: 0 });
+});
+
+test("the limits of a list are said in GB, and those below 1 GB are named", () => {
+  const { limits } = readPeople("username;quota_bytes\nanna;107374182400\nboris;100\nclara;0\ndan;\nemma;many\nfinn;+536870912\n");
+  assert.deepEqual(limits.map((row) => row.name), ["boris", "finn", "anna"]);
+  assert.deepEqual(limitRange(limits, "en"), { least: "0.000000093", most: "100", low: ["boris", "finn"] });
+  assert.equal(limitRange(limits.slice(1), "ru").least, "0,5");
+  assert.deepEqual(limitRange(readPeople("username,quota-bytes\nanna,1073741824\n").limits, "en"), { least: "1", most: "1", low: [] });
+  assert.deepEqual(limitRange(readPeople("anna\nboris").limits, "en"), { least: "", most: "", low: [] });
 });
 
 test("a file is read only when its letters are certain", () => {

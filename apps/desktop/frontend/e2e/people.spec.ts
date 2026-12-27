@@ -32,6 +32,12 @@ test("everybody in the list is deleted after one preview", async ({ page }) => {
   await expect(dialog.getByText(/^Primary fixture: alice, .* and 45 more can no longer connect/)).toBeVisible();
   await expect(dialog.getByText("Backup fixture: bob can no longer connect", { exact: false })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+  // Everybody can be read before a deletion, not only the first names.
+  const names = dialog.locator(".desk-names");
+  await expect(names).toContainText("For alice, ");
+  await names.getByText("Show the names").click();
+  await expect(names.locator("details p")).toContainText("bob");
+  expect((await names.locator("details p").innerText()).split(", ")).toHaveLength(54);
   await dialog.getByRole("textbox", { name: "how many people" }).fill("54");
   await apply(dialog);
   await expect(page.getByRole("heading", { name: "Create your first user" })).toBeVisible();
@@ -293,6 +299,31 @@ test("a form that is not complete is not checked, and nothing in it changes whil
   await expect(dialog.getByText("With an end date of their own in the list: 1 person.")).toBeVisible();
   await expect(dialog.getByText("The limit is the default of each server.")).toBeVisible();
   await shot(page, "people-own-values");
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+});
+
+test("a limit of 100 bytes is not taken for 100 GB without a yes", async ({ page }) => {
+  await openUsers(page);
+  await page.getByRole("button", { name: "Add a list" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add people from a list" });
+  const list = dialog.getByRole("textbox", { name: "List of people" });
+  const check = dialog.getByRole("button", { name: "Check the list" });
+  const send = dialog.getByRole("button", { name: "Apply", exact: true });
+  await dialog.getByText("Which columns can be used?").click();
+  await expect(dialog.getByText("107374182400 is 100 GB", { exact: false })).toBeVisible();
+  await list.fill("username,quota-bytes\ngrace,100\nhenry,107374182400");
+  await check.click();
+  await expect(dialog.getByText("Limits in the list: from 0.000000093 to 100 GB.")).toBeVisible();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "The limit is below 1 GB: grace." })).toHaveClass("danger");
+  await expect(send).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: "Yes, set these limits below 1 GB" }).check();
+  await expect(send).toBeEnabled();
+  await shot(page, "people-low-limit");
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await list.fill("username,quota-bytes\ngrace,107374182400");
+  await check.click();
+  await expect(dialog.getByText("Limit in the list: 100 GB.")).toBeVisible();
+  await expect(send).toBeEnabled();
   await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
 });
 

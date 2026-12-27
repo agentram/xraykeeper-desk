@@ -649,6 +649,9 @@ h4 {
 .desk-form p {
   font-size: 13px;
 }
+.desk-names {
+  font-size: 13px;
+}
 .desk-form label {
   display: flex;
   flex-direction: column;

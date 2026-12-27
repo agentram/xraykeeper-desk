@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { desk } from "./api";
 import type { ActionRequest, Job, Plan } from "./api";
-import { AccessPreview } from "./AccessPreview";
+import { AccessPreview, Names } from "./AccessPreview";
 import type { SwitchWords } from "./AccessPreview";
 import { requestKey } from "./model";
 import { OperationNotes } from "./OperationNotes";
@@ -26,7 +26,7 @@ export interface PeopleDialogProps {
  * what, and the result. Nothing changes before the preview.
  */
 export function ChangeDialog({
-  title, request, lines, immediate = false, typed, preview, quiet = false, words, reviewLabel, problemsTitle, done, onDone,
+  title, request, lines, immediate = false, typed, preview, quiet = false, words, reviewLabel, problemsTitle, sureText, done, onDone,
   children, language, panel, onStarted, onClose,
 }: PeopleDialogProps & {
   title: string;
@@ -46,6 +46,8 @@ export function ChangeDialog({
   words?: SwitchWords;
   reviewLabel?: string;
   problemsTitle?: string;
+  /** Something unusual that needs a yes of its own. */
+  sureText?: string;
   done?: ReactNode;
   /** The change is made, or the dialog is closed while it goes on. */
   onDone?: () => void;
@@ -54,9 +56,9 @@ export function ChangeDialog({
   const c = peopleCopy(language);
   const [plan, setPlan] = useState<Plan | null>(null);
   // What was asked, in the words of that moment: the list of users changes while the dialog works.
-  const [sent, setSent] = useState<{ title: string; typed?: string; preview?: ReactNode; done?: ReactNode; onDone?: () => void } | null>(null);
+  const [sent, setSent] = useState<{ title: string; typed?: string; preview?: ReactNode; sureText?: string; done?: ReactNode; onDone?: () => void } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
-  const [sure, setSure] = useState({ losses: false, noServer: false });
+  const [sure, setSure] = useState(NOTHING_AGREED);
   const [word, setWord] = useState("");
   const [finished, setFinished] = useState<{ text?: string } | null>(null);
   const key = useRef("");
@@ -68,7 +70,7 @@ export function ChangeDialog({
     forget();
     setPlan(null);
     setProblems([]);
-    setSent({ title, typed, preview, done, onDone });
+    setSent({ title, typed, preview, sureText, done, onDone });
     const answer = await read(() => askNoServer(request, desk.review));
     if (!answer) return;
     // The names of people without a server are not problems of a list.
@@ -77,7 +79,7 @@ export function ChangeDialog({
       return;
     }
     setProblems((answer.problems ?? []).map((problem) => peopleProblem(ownLine(problem, lines ?? null), language)));
-    setSure({ losses: false, noServer: false });
+    setSure(NOTHING_AGREED);
     setWord("");
     key.current = requestKey();
     setPlan(answer.plan ?? null);
@@ -104,7 +106,7 @@ export function ChangeDialog({
   const number = sent?.typed;
   const asksLosses = !number && !words && !!plan?.access?.losses?.length;
   const asksNoServer = !!plan?.access?.withoutServerTotal;
-  const ready = (!number || word.trim() === number) && (!asksLosses || sure.losses) && (!asksNoServer || sure.noServer);
+  const ready = (!number || word.trim() === number) && (!asksLosses || sure.losses) && (!asksNoServer || sure.noServer) && (!sent?.sureText || sure.unusual);
   const showsForm = !plan && !finished && !(immediate && busy);
   const primary = busy || finished ? null
     : stale ? <button type="button" className="button primary" onClick={() => void review()}>{c.again}</button>
@@ -156,6 +158,7 @@ export function ChangeDialog({
           </ul>
           {asksLosses && <Sure text={c.sureLosses} checked={sure.losses} onChange={(losses) => setSure({ ...sure, losses })} />}
           {asksNoServer && <Sure text={c.sureNoServer} checked={sure.noServer} onChange={(noServer) => setSure({ ...sure, noServer })} />}
+          {sent?.sureText && <Sure text={sent.sureText} checked={sure.unusual} onChange={(unusual) => setSure({ ...sure, unusual })} />}
           {number && (
             <label>
               <span>{c.typeNumber} <strong>{number}</strong></span>
@@ -188,6 +191,8 @@ export function ChangeDialog({
     </TaskDialog>
   );
 }
+
+const NOTHING_AGREED = { losses: false, noServer: false, unusual: false };
 
 function Sure({ text, checked, onChange }: { text: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
@@ -246,6 +251,6 @@ function Presets({ label, options, value, onChoose }: { label: string; options: 
 }
 
 /** For whom a change is, above the fields of a dialog. */
-export function For({ names, language }: { names: string; language: Language }) {
-  return <p>{fill(peopleCopy(language).forPeople, { names })}</p>;
+export function For({ names, language }: { names: string[]; language: Language }) {
+  return <div className="desk-names"><Names text={peopleCopy(language).forPeople} names={names} language={language} /></div>;
 }

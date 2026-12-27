@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import type { Group } from "../api";
+import { Names } from "./AccessPreview";
 import { ChangeDialog, ChoiceField } from "./ChangeDialog";
 import type { PeopleDialogProps } from "./ChangeDialog";
-import { MAX_LIST, decodeList, gigabytes, nameList, readPeople } from "./peopleModel";
-import { fill, peopleCopy, peopleCount, someNames, usersCopy } from "./strings";
+import { MAX_LIST, decodeList, gigabytes, limitRange, nameList, readPeople } from "./peopleModel";
+import { fill, peopleCopy, peopleCount, usersCopy } from "./strings";
 import { endOfDay, expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 
 /** Adds people from a pasted list or a CSV file. Every problem of the list is shown before anybody is added. */
@@ -19,6 +20,7 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
   const [group, setGroup] = useState("");
   const [tooBig, setTooBig] = useState(false);
   const list = useMemo(() => readPeople(text), [text]);
+  const range = useMemo(() => limitRange(list.limits, language), [list, language]);
   const tooLong = tooBig || new TextEncoder().encode(list.csv).length > MAX_LIST;
   const bytes = gb === "" ? 0 : gigabytes(gb);
   const past = !!date && endOfDay(date) <= Date.now();
@@ -56,13 +58,16 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
       lines={list.lines}
       reviewLabel={c.addReview}
       problemsTitle={c.addProblems}
+      sureText={range.low.length ? c.sureLow : undefined}
       preview={
         <ul className="desk-effects">
-          <li>{fill(c.addEffect, { people: count, names: someNames(list.names, language) })}</li>
+          <li><Names text={c.addEffect.replace("{people}", () => count)} names={list.names} language={language} /></li>
           {common(list.own.expiry) && <li>{date ? fill(c.effectDate, { date }) : c.effectNoDate}</li>}
           {own(list.own.expiry, c.ownDate)}
           {common(list.own["quota-bytes"]) && <li>{gb ? fill(c.effectLimit, { gb }) : c.effectLimitDefault}</li>}
           {own(list.own["quota-bytes"], c.ownLimit)}
+          {range.least && <li>{range.least === range.most ? fill(c.ownOneLimit, { gb: range.least }) : fill(c.ownLimits, { least: range.least, most: range.most })}</li>}
+          {range.low.length > 0 && <li className="danger"><Names text={c.lowLimits} names={range.low} language={language} /></li>}
           {common(list.own.group) && (group || groups.length > 0) && <li>{group ? fill(c.effectGroup, { group }) : c.addNoGroup}</li>}
           {own(list.own.group, c.ownGroup)}
         </ul>

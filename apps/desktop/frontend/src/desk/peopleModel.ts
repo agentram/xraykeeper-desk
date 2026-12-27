@@ -1,6 +1,7 @@
 import type { Group, Server, User } from "../api";
 import type { AccessNote, ActionRequest, PlanAccess, Review, Snapshot } from "./api";
 import { isRecent, liveRows } from "./model.ts";
+import type { Language } from "./strings/index.ts";
 import { endOfDay } from "./usersModel.ts";
 
 const cell = (value: string) => (/[",;\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
@@ -22,6 +23,8 @@ export interface PastedPeople {
   lines: number[];
   /** How many people have a value of their own in these columns. */
   own: { expiry: number; "quota-bytes": number; group: number };
+  /** The limits of the list, from the smallest to the largest. */
+  limits: { name: string; bytes: number }[];
 }
 
 // What Core takes for a space: a list copied from a page or a spreadsheet can have more than one kind.
@@ -41,7 +44,7 @@ export function readPeople(text: string): PastedPeople {
   const first = source.split("\n").find(tidy) ?? "";
   const comma = first.includes(",") ? "," : first.includes(";") ? ";" : first.includes("\t") ? "\t" : ",";
   const records = readCells(source, comma);
-  if (!records) return { csv: source, readable: false, count: 0, names: [], lines: [], own: { expiry: 0, "quota-bytes": 0, group: 0 } };
+  if (!records) return { csv: source, readable: false, count: 0, names: [], lines: [], own: { expiry: 0, "quota-bytes": 0, group: 0 }, limits: [] };
   const rows = records.filter((record) => record.cells.some(Boolean));
   const named = rows[0]?.cells.some((value) => value.toLowerCase() === "username");
   // Without column names Core reads one name in a line. It refuses more values, and that is what to say.
@@ -49,10 +52,14 @@ export function readPeople(text: string): PastedPeople {
   const column = Math.max(0, rows[0]?.cells.findIndex((value) => value.toLowerCase() === "username") ?? 0);
   const people = rows.slice(named || rows[0]?.line === 0 ? 1 : 0);
   const heads = named ? rows[0].cells.map((value) => value.toLowerCase().replaceAll("_", "-")) : [];
+  const limit = heads.indexOf("quota-bytes");
   const own = (name: string) => heads.includes(name) ? people.filter((row) => row.cells[heads.indexOf(name)]).length : 0;
   return {
     readable: true,
     own: { expiry: own("expiry"), "quota-bytes": own("quota-bytes"), group: own("group") },
+    // Core reads 0 as the default of the server, and says what is wrong with anything else.
+    limits: limit < 0 ? [] : people.map((row) => ({ name: row.cells[column] ?? "", bytes: /^\+?\d+$/.test(row.cells[limit] ?? "") ? Number(row.cells[limit]) : 0 }))
+      .filter((row) => row.bytes > 0).sort((a, b) => a.bytes - b.bytes),
     csv: rows.map((row) => row.cells.map(cell).join(",") + "\n").join(""),
     count: people.length,
     names: people.map((row) => row.cells[column] ?? ""),
@@ -252,7 +259,21 @@ export function manyRequest(kind: ManyKind, names: string[], choice: { date?: st
   }
 }
 export function gigabytes(value: string | null = ""): number | null {
-  return value !== null && /^[1-9]\d{0,6}$/.test(value.trim()) ? Number(value) * 1024 ** 3 : null;
+  return value !== null && /^[1-9]\d{0,6}$/.test(value.trim()) ? Number(value) * GB : null;
+}
+const GB = 1024 ** 3;
+
+/** The limits of a list for the preview. Whoever writes 100 for 100 GB gives a limit of 100 bytes. */
+export function limitRange(limits: PastedPeople["limits"], language: Language) {
+  const say = (row: { bytes: number }) => {
+    const n = row.bytes / GB;
+    return new Intl.NumberFormat(language, { useGrouping: false, ...(n < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 }) }).format(n);
+  };
+  return {
+    least: limits.length ? say(limits[0]) : "",
+    most: limits.length ? say(limits[limits.length - 1]) : "",
+    low: limits.filter((row) => row.bytes < GB).map((row) => row.name),
+  };
 }
 
 /** The largest list that fits into one message to the worker. */

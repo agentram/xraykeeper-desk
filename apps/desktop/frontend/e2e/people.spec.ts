@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+// The page asks the worker all the time. A request that is open when a journey ends is no failure of it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 // The real worker changes several people and groups on two fake nodes. The journeys build on each other.
 test.describe.configure({ mode: "serial" });
 test.use({ baseURL: process.env.XRAYKEEPER_E2E_PEOPLE_URL });

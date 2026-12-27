@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { Job, Plan } from "../src/desk/api";
 
+// The page asks the worker all the time. A request that is open when a journey ends is no failure of it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 async function openServerWizard(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();

@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { Job, Plan } from "../src/desk/api";
 
+// The page asks the worker all the time. A request that is open when a journey ends is no failure of it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 // These journeys follow each other on one new computer: a copy of the workspace is restored, the
 // subscriptions wait, and later another computer changes a server.
 const url = process.env.XRAYKEEPER_E2E_NEW_URL!;

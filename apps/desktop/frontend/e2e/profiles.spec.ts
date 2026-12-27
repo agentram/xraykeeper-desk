@@ -3,6 +3,9 @@ import type { Page } from "@playwright/test";
 import type { Server } from "../src/api";
 import type { ActionRequest, Job, Plan } from "../src/desk/api";
 
+// The page asks the worker all the time. A request that is open when a journey ends is no failure of it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 // The worker saves the changes. What needs a real server is answered here: the certificate, the
 // deploy and the traffic of a check.
 interface Answer {

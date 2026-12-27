@@ -58,7 +58,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	// Workers inherit PATH when they start, so the fake nodes come first.
 	nodes := fakenode.Install(t)

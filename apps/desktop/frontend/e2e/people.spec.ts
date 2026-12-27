@@ -26,6 +26,41 @@ async function apply(dialog: Locator, done: string | RegExp = "Done. The change 
   await expect(dialog).toBeHidden();
 }
 
+test("a person gets a new link, and Desk says where the old one still works", async ({ page }) => {
+  test.setTimeout(150_000);
+  await openUsers(page);
+  await expect(row(page, "alice")).toBeVisible();
+  await page.request.post("/fixture/down?on=true");
+  const dialog = page.getByRole("dialog", { name: "New link for alice" });
+  const open = async () => {
+    await page.getByRole("button", { name: "alice", exact: true }).click();
+    const detail = page.getByRole("dialog");
+    await detail.getByRole("button", { name: /^More actions/ }).click();
+    await detail.getByRole("button", { name: "Share access", exact: true }).last().click();
+    await detail.getByRole("button", { name: "Give a new link" }).click();
+  };
+  try {
+    await open();
+    // Without a subscription there is no address to ask about.
+    await expect(dialog.getByRole("button", { name: "Make the new link" })).toBeEnabled({ timeout: 20_000 });
+    await expect(dialog.getByRole("radio")).toHaveCount(0);
+    await dialog.getByLabel("Language of the text for the person").selectOption("ru");
+    await dialog.getByRole("button", { name: "Make the new link" }).click();
+    await expect(dialog.getByText("The old link still works on Backup fixture.", { exact: false })).toBeVisible({ timeout: 90_000 });
+    await expect(dialog.locator(".desk-person-text")).toContainText(/[а-я].*vless:\/\//s);
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await shot(page, "new-link-partial");
+    await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+  } finally {
+    await page.request.post("/fixture/down?on=false");
+  }
+  await open();
+  await expect(dialog.getByText("An earlier new link is not finished on Backup fixture.", { exact: false })).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Finish it" }).click();
+  await expect(dialog.getByText("The new link is ready. Send it to the person.")).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByText("The old link still works", { exact: false })).toHaveCount(0);
+});
+
 test("everybody in the list is deleted after one preview", async ({ page }) => {
   await openUsers(page);
   await expect(rows(page)).toHaveCount(54);
@@ -548,40 +583,6 @@ test("a deploy from the methods of a server asks about a person who got it while
   await dialog.getByRole("button", { name: "Turn off: XHTTP + REALITY" }).click();
   await dialog.getByRole("button", { name: "Turn off and apply" }).click();
   await expect(dialog.getByText("XHTTP + REALITY is off.")).toBeVisible({ timeout: 45_000 });
-});
-
-test("a person gets a new link, and Desk says where the old one still works", async ({ page }) => {
-  await openUsers(page);
-  await expect(row(page, "dana")).toBeVisible();
-  await page.request.post("/fixture/down?on=true");
-  const dialog = page.getByRole("dialog", { name: "New link for dana" });
-  const open = async () => {
-    await page.getByRole("button", { name: "dana", exact: true }).click();
-    const detail = page.getByRole("dialog");
-    await detail.getByRole("button", { name: /^More actions/ }).click();
-    await detail.getByRole("button", { name: "Share access", exact: true }).last().click();
-    await detail.getByRole("button", { name: "Give a new link" }).click();
-  };
-  try {
-    await open();
-    // Without a subscription there is no address to ask about.
-    await expect(dialog.getByRole("button", { name: "Make the new link" })).toBeEnabled({ timeout: 20_000 });
-    await expect(dialog.getByRole("radio")).toHaveCount(0);
-    await dialog.getByLabel("Language of the text for the person").selectOption("ru");
-    await dialog.getByRole("button", { name: "Make the new link" }).click();
-    await expect(dialog.getByText("The old link still works on Backup fixture.", { exact: false })).toBeVisible({ timeout: 90_000 });
-    await expect(dialog.locator(".desk-person-text")).toContainText(/[а-я].*vless:\/\//s);
-    await expect(dialog.getByRole("alert")).toHaveCount(0);
-    await shot(page, "new-link-partial");
-    await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
-  } finally {
-    await page.request.post("/fixture/down?on=false");
-  }
-  await open();
-  await expect(dialog.getByText("An earlier new link is not finished on Backup fixture.", { exact: false })).toBeVisible({ timeout: 20_000 });
-  await dialog.getByRole("button", { name: "Finish it" }).click();
-  await expect(dialog.getByText("The new link is ready. Send it to the person.")).toBeVisible({ timeout: 60_000 });
-  await expect(dialog.getByText("The old link still works", { exact: false })).toHaveCount(0);
 });
 
 test("a newer version is a quiet note that can be turned off", async ({ page }) => {

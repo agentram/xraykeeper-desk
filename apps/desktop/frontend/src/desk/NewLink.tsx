@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { desk } from "./api";
 import type { Job, Plan, Result } from "./api";
+import { FailureDetail } from "./CopyDialog";
 import { requestKey } from "./model";
 import { newLinkNotes, newLinkRequest, newLinkResult, textForPerson } from "./newLinkModel";
 import type { AddressChoice } from "./newLinkModel";
+import { diagnosticCode } from "./operator";
 import type { PanelHost } from "./panelJobs";
 import { CopyButton, SharedAccess } from "./SharedAccess";
-import { fill, newLinkCopy } from "./strings";
+import { fill, messages, newLinkCopy } from "./strings";
 import type { Language } from "./strings";
 import { TaskDialog } from "./TaskDialog";
 import { OperationFailure, useOperation } from "./useOperation";
@@ -122,6 +124,8 @@ export function NewLink({ username, language, panel, onStarted, onClose }: {
         <>
           <p className="desk-alert ok" role="status">{data?.sendLink ? c.doneSend : data?.message ? c.doneKeep : c.doneSaved}</p>
           {!!data?.waiting.length && <p className="desk-alert warn">{fill(c.waiting, { servers: data.waiting.join(", ") })}</p>}
+          {error !== null && <FailureDetail code={diagnosticCode(error)} detail={failure?.text} label={messages(language).details} />}
+          {!text && outcome.text && !error && <FailureDetail detail={outcome.text} label={messages(language).details} />}
           {data?.deliveryWaits && <p className="desk-alert warn">{c.deliveryWaits}</p>}
           {text && (
             <section className="desk-for-person" aria-label={c.forPerson}>

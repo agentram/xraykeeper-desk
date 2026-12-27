@@ -6,6 +6,7 @@ import type { Held } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
 import { AccessPreview } from "./AccessPreview";
+import { offeredFields } from "./actions";
 import { accessNotes, askNoServer, nameList, switchedOff, turnsOn } from "./peopleModel";
 import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
@@ -560,8 +561,7 @@ export function ActionDialog({
   ];
   const showField = (field: Field) =>
     !field.advanced || ["server", "username", "group"].includes(field.name);
-  // Desk asks about people without a server itself, with their names. Without groups there is nothing to choose.
-  const offered = action.fields.filter((field) => field.name !== "allow-no-server" && (field.name !== "group" || groups.length > 0));
+  const offered = offeredFields(action, groups.length > 0);
   const basic = offered
     .filter(showField)
     .sort(

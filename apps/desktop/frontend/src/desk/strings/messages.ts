@@ -686,6 +686,10 @@ export function errorMessage(error: unknown, language: Language): string {
     return language === "ru" ? "Данные изменены более новой версией XrayKeeper. Обновите XrayKeeper Desk."
       : language === "zh" ? "数据已被更新版本的 XrayKeeper 修改。请更新 XrayKeeper Desk。"
       : "A newer version of XrayKeeper changed this data. Update XrayKeeper Desk.";
+  if (text.includes("SERVER_NEWER"))
+    return language === "ru" ? "Этот сервер настроен более новой версией XrayKeeper. На нём ничего не изменено. Обновите XrayKeeper Desk."
+      : language === "zh" ? "此服务器由更新版本的 XrayKeeper 设置，未对其做任何更改。请更新 XrayKeeper Desk。"
+      : "A newer version of XrayKeeper set up this server. Nothing was changed on it. Update XrayKeeper Desk.";
   if (text.includes("SERVER_NOT_READY"))
     return language === "ru" ? "Сервер не готов к установке, на нём ничего не изменено. Проверьте доступ по SSH: отчёт покажет, что исправить."
       : language === "zh" ? "服务器尚未准备好安装，未做任何更改。请运行 SSH 访问检查，报告会说明需要修复的内容。"

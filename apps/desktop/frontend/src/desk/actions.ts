@@ -58,6 +58,13 @@ export function actionGroup(action: Action): ActionGroup {
     return "maintenance";
   return "system";
 }
+/**
+ * The fields that a form shows. Desk asks about people without a server itself, with their names, and never
+ * offers to overrule a newer version. Without groups there is no group to choose.
+ */
+export function offeredFields(action: Action, hasGroups: boolean) {
+  return action.fields.filter(({ name }) => !["allow-no-server", "allow-older-version"].includes(name) && (name !== "group" || hasGroups));
+}
 export function contextualActions(
   catalog: Action[],
   user?: User,

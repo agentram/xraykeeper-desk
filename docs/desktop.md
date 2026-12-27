@@ -129,6 +129,16 @@ Open a user:
 - **Groups** shows the groups of this person and changes them.
 - **More actions** changes the limit or the end date, turns access off and on, or deletes the user.
 
+### Give a new link
+
+When a link got into other hands or a phone is lost, open the user and choose **More actions → Share access → Give a new link**. The old link stops on every server. The name, the limit, the end date, the groups and the traffic stay.
+
+- With a subscription, Desk asks whether its address changes too. Keep it when only a connection link got out: the apps get the new access by themselves. Make a new one when somebody has the address or a phone is lost; Desk says how many phones have to be set up again.
+- Then Desk shows the text for the person, in the language that you choose, with the link and the QR code.
+- When a server does not answer, the old link works there until it does. Desk names it, and ends the link later by itself while it is open.
+
+The list marks people who connected from more than 10 networks in 24 hours. That can be a shared link, or somebody who travels.
+
 ### Change several people at once
 
 Select people in the list. The box in the first line selects everybody who matches the search and the filters, also those further down. The buttons at the bottom change the end date or the traffic limit, enable or disable access, add to a group, take out of a group, or delete.

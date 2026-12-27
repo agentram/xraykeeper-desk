@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.19.0
+
+Embeds Core 2.6.0.
+
+- **A new link for a person.** When a link got into other hands or a phone is lost, **Give a new link** stops the old
+  one on every server; the limit, the end date and the traffic stay. Desk asks whether the address of the subscription
+  changes too, says how many phones that touches, and shows the text to send and the QR code (#25).
+- **People with more than 10 networks in a day are marked** in the list, with the advice to give a new link when in
+  doubt (#25).
+- **Issue subscription access** shows the present address again instead of making another one. For a subscription from
+  an older version Desk explains why it does not know the address and offers three ways (#25).
+
 ## 0.18.1
 
 - Embeds Core 2.5.0 (`XRAYKEEPER_CORE_COMMIT` 3c408b1). Update Desk and the command line on every computer: a server that 2.5.0 deployed refuses changes from an older version. The check of a server also says which protection it lacks.

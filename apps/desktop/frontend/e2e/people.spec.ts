@@ -26,14 +26,40 @@ async function apply(dialog: Locator, done: string | RegExp = "Done. The change 
   await expect(dialog).toBeHidden();
 }
 
+test("everybody in the list is deleted after one preview", async ({ page }) => {
+  await openUsers(page);
+  await expect(rows(page)).toHaveCount(54);
+  await page.getByRole("checkbox", { name: "Select everybody in this list (54)" }).check();
+  await page.getByRole("region", { name: "Selected: 54 people" }).getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete 54 people" });
+  await expect(dialog.getByText(/^Primary fixture: alice, .* and 45 more can no longer connect/)).toBeVisible();
+  await expect(dialog.getByText("Backup fixture: bob can no longer connect", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+  // Everybody can be read before a deletion, not only the first names.
+  const names = dialog.locator(".desk-names");
+  await expect(names).toContainText("For alice, ");
+  await names.getByText("Show the names").click();
+  await expect(names.locator("details p")).toContainText("bob");
+  expect((await names.locator("details p").innerText()).split(", ")).toHaveLength(54);
+  await dialog.getByRole("textbox", { name: "how many people" }).fill("54");
+  await apply(dialog);
+  await expect(page.getByRole("heading", { name: "Create your first user" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Selected/ })).toHaveCount(0);
+});
+
 test("a person gets a new link, and Desk says where the old one still works", async ({ page }) => {
   test.setTimeout(150_000);
   await openUsers(page);
-  await expect(row(page, "alice")).toBeVisible();
+  await page.getByRole("button", { name: "Add a list" }).click();
+  const list = page.getByRole("dialog", { name: "Add people from a list" });
+  await list.getByRole("textbox", { name: "List of people" }).fill("nora");
+  await list.getByRole("button", { name: "Check the list" }).click();
+  await apply(list, /^Added: 1 person\./);
+  await expect(row(page, "nora")).toBeVisible();
   await page.request.post("/fixture/down?on=true");
-  const dialog = page.getByRole("dialog", { name: "New link for alice" });
+  const dialog = page.getByRole("dialog", { name: "New link for nora" });
   const open = async () => {
-    await page.getByRole("button", { name: "alice", exact: true }).click();
+    await page.getByRole("button", { name: "nora", exact: true }).click();
     const detail = page.getByRole("dialog");
     await detail.getByRole("button", { name: /^More actions/ }).click();
     await detail.getByRole("button", { name: "Share access", exact: true }).last().click();
@@ -59,27 +85,14 @@ test("a person gets a new link, and Desk says where the old one still works", as
   await dialog.getByRole("button", { name: "Finish it" }).click();
   await expect(dialog.getByText("The new link is ready. Send it to the person.")).toBeVisible({ timeout: 60_000 });
   await expect(dialog.getByText("The old link still works", { exact: false })).toHaveCount(0);
-});
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
 
-test("everybody in the list is deleted after one preview", async ({ page }) => {
-  await openUsers(page);
-  await expect(rows(page)).toHaveCount(54);
-  await page.getByRole("checkbox", { name: "Select everybody in this list (54)" }).check();
-  await page.getByRole("region", { name: "Selected: 54 people" }).getByRole("button", { name: "Delete", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete 54 people" });
-  await expect(dialog.getByText(/^Primary fixture: alice, .* and 45 more can no longer connect/)).toBeVisible();
-  await expect(dialog.getByText("Backup fixture: bob can no longer connect", { exact: false })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
-  // Everybody can be read before a deletion, not only the first names.
-  const names = dialog.locator(".desk-names");
-  await expect(names).toContainText("For alice, ");
-  await names.getByText("Show the names").click();
-  await expect(names.locator("details p")).toContainText("bob");
-  expect((await names.locator("details p").innerText()).split(", ")).toHaveLength(54);
-  await dialog.getByRole("textbox", { name: "how many people" }).fill("54");
-  await apply(dialog);
-  await expect(page.getByRole("heading", { name: "Create your first user" })).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Selected/ })).toHaveCount(0);
+  // The next journeys start without people.
+  await page.getByRole("checkbox", { name: "Select nora", exact: false }).check();
+  await page.getByRole("region", { name: "Selected: 1 person" }).getByRole("button", { name: "Delete", exact: true }).click();
+  const remove = page.getByRole("dialog", { name: "Delete 1 person" });
+  await remove.getByRole("textbox", { name: "how many people" }).fill("1");
+  await apply(remove);
 });
 
 test("every mistake of a list is shown with its line, and nobody is added before it is correct", async ({ page }) => {

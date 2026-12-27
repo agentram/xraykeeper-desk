@@ -135,6 +135,10 @@ Select people in the list. The box in the first line selects everybody who match
 
 All selected people get the same date or limit. The end date is the last day with access, UTC time. The preview says whose access ends sooner than now, who used more than the new limit already, and who can no longer connect to which server. Nothing changes before you select **Apply**.
 
+A new end date also turns access on again. So people whose access is turned off are left out, unless you tick the box that includes them.
+
+If a server did not answer, make the same change once more: **Apply** sends the settings again, also when they are saved already.
+
 ### Add people from a list
 
 Select **Add a list** and paste the names, one in a line, or choose a CSV file. A table also works, for example:
@@ -145,7 +149,7 @@ anna,2030-12-31,Family
 boris,,
 ```
 
-The columns can be `username`, `email`, `expiry`, `quota-bytes`, `group`, `notes`, `tags` and `uuid`; only `username` is needed. The end date, the limit and the group in the dialog count for empty cells. Desk checks the whole list first and shows up to 20 mistakes with their lines. It adds everybody or nobody.
+The columns can be `username`, `email`, `expiry`, `quota-bytes`, `group`, `notes`, `tags` and `uuid`; only `username` is needed. The end date, the limit and the group in the dialog count for empty cells. Desk checks the whole list first and shows up to 20 mistakes with their lines. It adds everybody or nobody. Save a file from a spreadsheet as **CSV UTF-8**.
 
 ### Groups
 

@@ -7,9 +7,13 @@ computer together.
 
 - **Several people at once.** Select them in the list and change the end date or the traffic limit, turn access
   off and on, or delete them. One preview shows whom it hits and on which servers (#15).
+- **A new end date turns access on again.** Desk now says so, asks first for one person, and leaves people whose
+  access is turned off out of a common change unless you include them (#15).
 - **Groups of people and servers.** People of a group use only its servers; whoever is in no group uses every
-  server. Desk shows who gets and who loses which server before each change (#15).
-- **Add people from a list** or a CSV file. Desk shows every mistake with its line before anybody is added (#15).
+  server. Desk shows who gets and who loses which server before each change, also when a new server joins an
+  entry server (#15).
+- **Add people from a list** or a CSV file. Desk shows every mistake with its line before anybody is added.
+  A file has to be UTF-8 or UTF-16 (#15).
 - **A quick list with 1,000 people.** It opens in about 0.05 s instead of 0.3 s, and new readings no longer hold
   it up (#15).
 - **A note about a new version** says what is new, whether the servers need a deploy and how to update. Desk asks

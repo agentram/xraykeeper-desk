@@ -281,7 +281,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
           {apply?.via?.kind === "entryBlocks" && <p className="desk-alert warn">{fill(serversCopy(language).entryBlocks, { name: apply.via.entry })}</p>}
           {notes.map(portNote)}
         </>
-      ) : (
+      ) : !asked && (
         <>
           <p><strong>{{ certificate: c.stepCertificate, save: c.stepSave, deploy: c.stepDeploy, undo: c.stepUndo, back: c.stepBack }[step]}</strong></p>
           {step === "back" || (step === "undo" && changed.length > 0) ? <p>{c.keepOpenBack}</p> : step !== "undo" && deploys && <p>{c.keepOpen}</p>}

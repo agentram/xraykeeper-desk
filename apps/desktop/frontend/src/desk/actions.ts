@@ -13,6 +13,8 @@ export const actionGroups = [
 ] as const;
 export type ActionGroup = (typeof actionGroups)[number];
 export function actionGroup(action: Action): ActionGroup {
+  // It ends the old link, but people look for it where links are.
+  if (action.id === "user.new-link") return "delivery";
   if (action.destructive) return "danger";
   const id = action.id;
   if (id.startsWith("server.backend.") || id === "server.ha-apply") return "ha";

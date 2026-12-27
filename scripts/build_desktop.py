@@ -55,7 +55,7 @@ for server_arch in ['amd64', 'arm64']:
     asset_dir = root/'internal/runtimeassets/assets'/('linux_'+server_arch)
     asset_dir.mkdir(parents=True, exist_ok=True)
     server_env = dict(os.environ, GOOS='linux', GOARCH=server_arch, CGO_ENABLED='0')
-    for component in ['xraykeeper-agent', 'xraykeeper-telegram-bot']:
+    for component in ['xraykeeper-agent', 'xraykeeper-monitor', 'xraykeeper-telegram-bot']:
         run(['go','build','-trimpath','-ldflags','-s -w -X xraykeeper/internal/version.pinnedVersion='+worker_version,
              '-o',str(asset_dir/component),'./cmd/'+component],env=server_env)
 run(['go','build','-trimpath','-tags','runtimeassets','-ldflags',worker_pin,'-o',str(worker),'./cmd/xraykeeper'],env=env)
@@ -79,7 +79,7 @@ else:
     print('Development binaries: bin/desktop/'+args.target+' (native runtime and packaging still require validation)')
 
 notices = out/'notices'
-run([sys.executable,'scripts/third_party_notices.py','--out',str(notices/'server.txt'),'./cmd/xraykeeper-agent','./cmd/xraykeeper-telegram-bot'],
+run([sys.executable,'scripts/third_party_notices.py','--out',str(notices/'server.txt'),'./cmd/xraykeeper-agent','./cmd/xraykeeper-monitor','./cmd/xraykeeper-telegram-bot'],
     env=dict(os.environ,GOOS='linux',CGO_ENABLED='0'))
 run([sys.executable,'scripts/third_party_notices.py','--tags','runtimeassets','--out',str(notices/'worker.txt'),'./cmd/xraykeeper'],env=env)
 run([sys.executable,str(root/'scripts/third_party_notices.py'),'--tags','production','--npm','frontend','--out',str(notices/'desk.txt'),'.'],

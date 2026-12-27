@@ -559,7 +559,7 @@ test("a person gets a new link, and Desk says where the old one still works", as
     await page.getByRole("button", { name: "dana", exact: true }).click();
     const detail = page.getByRole("dialog");
     await detail.getByRole("button", { name: /^More actions/ }).click();
-    await detail.getByRole("group").getByRole("button", { name: "Remove or repair", exact: true }).click();
+    await detail.getByRole("button", { name: "Share access", exact: true }).last().click();
     await detail.getByRole("button", { name: "Give a new link" }).click();
   };
   try {

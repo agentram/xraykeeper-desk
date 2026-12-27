@@ -149,7 +149,7 @@ anna,2030-12-31,Family
 boris,,
 ```
 
-The columns can be `username`, `email`, `expiry`, `quota-bytes`, `group`, `notes`, `tags` and `uuid`; only `username` is needed. The end date, the limit and the group in the dialog count for empty cells. Desk checks the whole list first and shows up to 20 mistakes with their lines. It adds everybody or nobody. Save a file from a spreadsheet as **CSV UTF-8**.
+The columns can be `username`, `email`, `expiry`, `quota-bytes`, `group`, `notes`, `tags` and `uuid`; only `username` is needed. `quota-bytes` is the limit in bytes: 107374182400 is 100 GB. The preview shows the limits in GB and asks about one below 1 GB. The end date, the limit and the group in the dialog count for empty cells. Desk checks the whole list first and shows up to 20 mistakes with their lines. It adds everybody or nobody. Save a file from a spreadsheet as **CSV UTF-8**.
 
 ### Groups
 

@@ -148,7 +148,7 @@ jobs:
       (inputs.scope == 'operator' || (inputs.scope == 'all' && needs.build.result == 'success'))
     name: Desk operator journeys
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -181,4 +181,4 @@ jobs:
           version="$(cat APP_VERSION)"
           XRAYKEEPER_E2E_WORKER="$RUNNER_TEMP/xraykeeper-worker" XRAYKEEPER_E2E_FIXTURE="$RUNNER_TEMP/xraykeeper-fixture" \
             XRAYKEEPER_DESK_EXPECTED_VERSION="$version" go -C apps/desktop test -v \
-            -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^(TestDeskBrowserJourneys|TestRestoreStopsAndStartsTheWorker|TestHostKeepsHeldSubscriptions)$' -count=1
+            -ldflags "-X xraykeeper/desktop.deskVersion=$version" -run '^(TestDeskBrowserJourneys|TestRestoreStopsAndStartsTheWorker|TestHostKeepsHeldSubscriptions)$' -count=1 -timeout 20m

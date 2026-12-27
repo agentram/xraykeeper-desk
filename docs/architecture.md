@@ -71,4 +71,4 @@ sequenceDiagram
 - **A running service is not proof of access.** Service state, a real connection check and a person's presence are shown separately. No result means "unknown", and an old result means "out of date", never "healthy".
 - **Check tools stay outside the app.** Desk downloads Xray Checker and Xray Knife in fixed versions, verifies checksums and gives them only temporary client profiles.
 - **Secrets are shown only on request.** Links and codes are not written to the journal or to logs.
-- **No telemetry.** Desk sends nothing to the project.
+- **No telemetry.** Desk sends nothing to the project. Once a day at most it asks the GitHub API for the latest release of this repository. The request is the same for everybody: it has no version, no identifier and nothing about the servers. GitHub sees the IP address, as for any visitor. You can turn it off in **Settings**, and Desk works the same without it.

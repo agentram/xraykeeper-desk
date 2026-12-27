@@ -1,9 +1,11 @@
 import catalogData from "./catalog.json";
 import qr from "./qr.png";
-import type { ProfileOption, ProfileReason, Server, User } from "../src/api";
+import type { Group, ProfileOption, ProfileReason, Server, User } from "../src/api";
 import { ENCRYPTED_XHTTP as XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, profilesAfter } from "../src/desk/profileModel";
 import type { CoreProfile, MethodAction } from "../src/desk/profileModel";
-import type { Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Route, ServerLive, UserLive } from "../src/desk/api";
+import { readPeople } from "../src/desk/peopleModel";
+import { endOfDay } from "../src/desk/usersModel";
+import type { AccessNote, Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Review, Route, ServerAccess, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
 // made-up servers and users, keeps the changes in memory and forgets them on reload.
@@ -112,6 +114,10 @@ let people: Person[] = [
   { username: "olivia", used: 55, quota: 300, online: "helsinki" },
   { username: "sofia", used: 12, quota: 100, online: "paris" },
 ];
+// ?people=1000 fills the list up with made-up names, to see that it stays quick.
+const wanted = Math.min(5000, Number(new URLSearchParams(location.search).get("people")) || 0);
+for (let n = people.length + 1; n <= wanted; n++)
+  people.push({ username: `person-${String(n).padStart(4, "0")}`, used: n % 90, quota: n % 3 ? 300 : 100, disabled: n % 40 === 0, online: n % 5 ? undefined : "helsinki" });
 let checking = true;
 
 /** How the traffic of a person splits between the servers; the entry only passes it on. */
@@ -120,18 +126,35 @@ const share = (server: Server, person: Person) => {
   const near = person.username === "mia" ? 0.99 : 0.62;
   return { helsinki: near, frankfurt: (1 - near) * 0.6, amsterdam: (1 - near) * 0.4 }[server.id] ?? 0;
 };
+/** Groups of this demo: the names of their servers and people. A server of a pool has the people of its entry. */
+interface Circle { name: string; servers: string[]; people: string[] }
+let circles: Circle[] = [];
+const entryOf = (server: Server, list: Server[]) => list.find((entry) => entry.backends?.some((link) => link.serverId === server.id)) ?? server;
+const serversOf = (username: string, all = circles, list = servers) => {
+  const own = all.filter((circle) => circle.people.includes(username));
+  return own.length ? list.filter((server) => own.some((circle) => circle.servers.includes(entryOf(server, list).name))) : list;
+};
+const groups = (): Group[] => circles.map((circle) => ({
+  name: circle.name, peopleTotal: circle.people.length,
+  servers: servers.filter((server) => circle.servers.includes(entryOf(server, servers).name))
+    .map((server) => ({ serverId: server.id, name: server.name, inUse: server.enabled, follows: entryOf(server, servers) !== server })),
+}));
 const active = (person: Person) => !person.disabled && !(person.expiry && person.expiry <= Date.now());
 
 function user(person: Person): User {
-  const on = active(person) ? servers.length : 0;
+  const own = serversOf(person.username);
+  const on = active(person) ? own.length : 0;
+  const member = circles.filter((circle) => circle.people.includes(person.username)).map((circle) => circle.name);
   return {
     username: person.username,
-    nodeIds: servers.map((server) => server.id),
-    configuredNodes: servers.length,
-    enabledNodes: person.disabled ? 0 : servers.length,
+    ...(member.length && { groups: member }),
+    ...(!own.length && { withoutServer: true }),
+    nodeIds: own.map((server) => server.id),
+    configuredNodes: own.length,
+    enabledNodes: own.length,
     eligibleNodes: on,
-    disabledNodes: person.disabled ? servers.length : 0,
-    expiredNodes: !person.disabled && !on ? servers.length : 0,
+    disabledNodes: person.disabled ? own.length : 0,
+    expiredNodes: !person.disabled && !on ? own.length : 0,
     blockedNodes: 0,
     earliestExpiry: person.expiry ? iso(person.expiry) : undefined,
     quotaMinBytes: person.quota * GB,
@@ -167,7 +190,7 @@ function live(server: Server): ServerLive {
         backends: (server.backends ?? []).filter((row) => row.enabled).map((row) => ({ serverId: row.serverId, available: true })),
       },
     }),
-    users: people.map((person) => userLive(server, person, at)),
+    users: people.filter((person) => serversOf(person.username).includes(server)).map((person) => userLive(server, person, at)),
     profileUsage: {
       date: at.slice(0, 10),
       connectionsAvailable: true,
@@ -250,8 +273,112 @@ function targets(request: ActionRequest): Plan["targets"] {
   if (server && ["server.ha-apply", "deploy"].includes(request.action) && server.role === "proxy")
     return pick([...servers.filter((row) => server.backends?.some((link) => link.serverId === row.id)), server]);
   if (server) return pick([server]);
+  if (/^(group|user\.many)\./.test(request.action)) return [...pick(servers), { id: "workspace", name: "Refresh subscriptions" }];
   if (request.action.startsWith("user.") || request.action.startsWith("subscription.")) return pick(servers);
   return [{ id: "workspace", name: request.values.name || request.values.host || "workspace" }];
+}
+
+/** The groups after a change, or undefined when the change is not about them. */
+function circlesAfter({ action, values, arguments: [name, next] }: ActionRequest): Circle[] | undefined {
+  const names = (value = "") => (value ? readPeople(value.replaceAll(",", "\n")).names : []);
+  const old = circles.find((circle) => circle.name === name);
+  const edit = (list: string[]) => [...new Set([...list, ...names(values.add)])].filter((item) => !names(values.remove).includes(item));
+  const put = (circle: Circle) => circles.map((item) => (item === old ? circle : item));
+  if (action === "group.create") {
+    if (old) throw new Error("GROUP_EXISTS");
+    return [...circles, { name: name.trim(), servers: names(values.servers), people: names(values.users) }];
+  }
+  if (action.startsWith("group.") && !old) throw new Error("GROUP_NOT_FOUND");
+  switch (action) {
+    case "group.remove": return circles.filter((circle) => circle !== old);
+    case "group.rename": return put({ ...old!, name: next });
+    case "group.servers": return put({ ...old!, servers: edit(old!.servers) });
+    case "group.users": return put({ ...old!, people: edit(old!.people) });
+  }
+}
+
+/** The servers after one of them joins a pool or leaves it. */
+function linked({ action, values }: ActionRequest): Server[] {
+  const backend = byName(values.backend);
+  if (!backend || !/^server\.backend\.(at|de)tach$/.test(action)) return servers;
+  return servers.map((row) => {
+    if (row !== byName(values.proxy)) return row;
+    const others = (row.backends ?? []).filter((link) => link.serverId !== backend.id);
+    return { ...row, backends: action.endsWith("detach") ? others : [...others, { serverId: backend.id, enabled: true, priority: others.length + 1 }] };
+  });
+}
+
+/** Who gets and who loses which server, in the shape of Core. */
+function accessOf(request: ActionRequest): Plan["access"] {
+  const { action, values } = request;
+  const listed = action.startsWith("user.many.") ? readPeople(values.people ?? "").names : [];
+  const after = circlesAfter(request);
+  const joins = values.group?.replaceAll('"', "");
+  const later = after ?? (joins ? circles.map((circle) => (circle.name === joins ? { ...circle, people: [...circle.people, ...listed] } : circle)) : circles);
+  const added = action === "user.many.add" ? listed : [];
+  const gains: ServerAccess[] = [];
+  const losses: ServerAccess[] = [];
+  const everybody = [...people.map((person) => person.username), ...added];
+  const was = new Map(everybody.map((name) => [name, added.includes(name) ? [] : serversOf(name).map((server) => server.id)]));
+  const will = new Map(everybody.map((name) => [name, action === "user.many.rm" && listed.includes(name) ? [] : serversOf(name, later, linked(request)).map((server) => server.id)]));
+  for (const server of servers) {
+    const row = (who: string[]) => ({ serverId: server.id, server: server.name, inUse: server.enabled, people: who.slice(0, 100), total: who.length });
+    const switched = (off: boolean) => people.filter((person) => listed.includes(person.username) && !!person.disabled !== off && was.get(person.username)!.includes(server.id)).map((person) => person.username);
+    const lost = action === "user.many.disable" ? switched(true) : everybody.filter((name) => was.get(name)!.includes(server.id) && !will.get(name)!.includes(server.id));
+    const got = /^user\.many\.(enable|expiry-)/.test(action) ? switched(false) : everybody.filter((name) => !was.get(name)!.includes(server.id) && will.get(name)!.includes(server.id));
+    if (lost.length) losses.push(row(lost));
+    if (got.length) gains.push(row(got));
+  }
+  const without = action === "user.many.rm" ? [] : everybody.filter((name) => was.get(name)!.length + added.length > 0 && !will.get(name)!.length);
+  const noteDetails: AccessNote[] = [];
+  if (action === "group.create" && !circles.length) noteDetails.push({
+    code: "WORKSPACE_RELEASE", release: "2.4.0",
+    text: "From now on this workspace opens only in XrayKeeper 2.4.0 or later, also after the last group is removed. The command line and XrayKeeper Desk before 2.4.0 refuse it, so update them on every computer that uses it.",
+  });
+  if (listed.length && !added.length && action !== "user.many.rm") noteDetails.push({
+    code: "PEOPLE_COUNT", total: listed.length, changed: listed.length,
+    text: `${listed.length} user${listed.length === 1 ? "" : "s"} in the list, and ${listed.length} of them change`,
+  });
+  const again = people.filter((person) => person.disabled && listed.includes(person.username)).map((person) => person.username);
+  if (action.startsWith("user.many.expiry-") && again.length) noteDetails.push({
+    code: "ACCESS_TURNED_ON", people: again.slice(0, 100), peopleTotal: again.length,
+    text: `disabled now, and the new end date turns the access on again: ${again.join(", ")}`,
+  });
+  if (without.length && values["allow-no-server"] !== "true") throw new Refused("PERSON_WITHOUT_SERVER", without);
+  return gains.length + losses.length + noteDetails.length + without.length
+    ? { gains, losses, notes: noteDetails.map((note) => note.text), noteDetails, withoutServer: without.slice(0, 100), withoutServerTotal: without.length } : undefined;
+}
+
+/** A refusal with a list, as Core gives it. */
+class Refused extends Error {
+  constructor(code: string, readonly problems: string[]) {
+    super(code);
+  }
+}
+
+function review(request: ActionRequest): Review {
+  try {
+    const problems = request.action === "user.many.add" ? listProblems(request) : [];
+    return problems.length ? { code: "PEOPLE_INVALID", problems } : { plan: makePlan(request) };
+  } catch (failure) {
+    if (failure instanceof Refused) return { code: failure.message, problems: failure.problems };
+    throw failure;
+  }
+}
+
+/** What Core says about a list, for the mistakes that people make most often. */
+function listProblems(request: ActionRequest): string[] {
+  const [head, ...rows] = (request.values.people ?? "").trimEnd().split("\n").map((line) => line.split(","));
+  return rows.flatMap((row, index) => {
+    const value = (column: string) => row[head.indexOf(column)] ?? "";
+    const name = value("username");
+    const say = (text: string) => [`line ${index + 2}: ${text}`];
+    if (!name) return say("the username is missing");
+    if (people.some((person) => person.username === name)) return say(`user ${name} already exists on ${servers[0].name}`);
+    if (rows.slice(0, index).some((other) => other[head.indexOf("username")] === name)) return say(`user ${name} is in the list twice`);
+    if (value("expiry") && !/^\d{4}-\d\d-\d\d$/.test(value("expiry"))) return say(`user ${name}: "${value("expiry")}" is not a date like 2030-12-31`);
+    return [];
+  });
 }
 
 function makePlan(request: ActionRequest): Plan {
@@ -262,10 +389,11 @@ function makePlan(request: ActionRequest): Plan {
     if (!name) throw new Error("INVALID_REQUEST");
     if (people.some((person) => person.username === name)) throw new Error("USER_ALREADY_EXISTS");
   }
+  const access = /^(group|user\.many|server\.backend)\./.test(request.action) ? accessOf(request) : undefined;
   const id = `demo-${++counter}`;
   const plan: Plan = {
-    id, action: action.id, title: action.title, digest: id, targets: targets(request),
-    destructive: action.destructive, mutation: action.mutation, createdAt: iso(Date.now()),
+    id, action: action.id, title: action.title, digest: id, targets: targets(request), ...(access && { access }),
+    destructive: action.destructive || !!access?.losses?.length, mutation: action.mutation, createdAt: iso(Date.now()),
   };
   plans.set(id, { plan, request });
   return plan;
@@ -312,6 +440,35 @@ function job(run: Running): Job {
 
 const jobs = (): Job[] => [...[...running.values()].map(job).reverse(), ...history];
 
+function applyMany({ action, values }: ActionRequest): Result {
+  const { names, csv } = readPeople(values.people ?? "");
+  if (action === "user.many.add") {
+    const [head, ...rows] = csv.trimEnd().split("\n").map((line) => line.split(","));
+    const added = rows.map((row) => {
+      const value = (column: string) => row[head.indexOf(column)] || values[column] || "";
+      const name = value("username");
+      const group = value("group").replaceAll('"', "");
+      circles = circles.map((circle) => (circle.name === group ? { ...circle, people: [...circle.people, name] } : circle));
+      return { username: name, used: 0, quota: (Number(value("quota-bytes")) || 300 * GB) / GB, expiry: value("expiry") ? endOfDay(value("expiry")) : undefined };
+    });
+    people = [...people, ...added].sort((a, b) => a.username.localeCompare(b.username));
+    return { text: `users added: ${added.length}` };
+  }
+  if (action === "user.many.rm") {
+    people = people.filter((person) => !names.includes(person.username));
+    circles = circles.map((circle) => ({ ...circle, people: circle.people.filter((name) => !names.includes(name)) }));
+  }
+  for (const person of people.filter((row) => names.includes(row.username))) {
+    if (action === "user.many.disable" || action === "user.many.enable") person.disabled = action === "user.many.disable";
+    // As in Core, a new end date turns access on again.
+    if (action.startsWith("user.many.expiry-")) person.disabled = false;
+    if (action === "user.many.expiry-set") person.expiry = endOfDay(values.date);
+    if (action === "user.many.expiry-clear") person.expiry = undefined;
+    if (action === "user.many.quota-set" && Number(values["monthly-bytes"])) person.quota = Number(values["monthly-bytes"]) / GB;
+  }
+  return { text: `users changed: ${names.length}` };
+}
+
 function apply(request: ActionRequest, plan: Plan): Result {
   const { action, values } = request;
   const name = values.username?.trim() ?? "";
@@ -319,12 +476,17 @@ function apply(request: ActionRequest, plan: Plan): Result {
   const server = byName(values.server || request.arguments[0]);
   const profile = request.arguments[1] ?? "";
   const access: Result = { qrData: qr, content: LINK };
+  if (action.startsWith("group.")) {
+    circles = circlesAfter(request) ?? circles;
+    return { text: `saved: ${request.arguments[0] ?? ""}` };
+  }
+  if (action.startsWith("user.many.")) return applyMany(request);
   switch (action) {
     case "user.add":
     case "user.subscription.create":
       people = [...people, {
         username: name, used: 0, quota: (Number(values["quota-bytes"]) || 300 * GB) / GB,
-        expiry: values.expiry ? Date.parse(`${values.expiry}T00:00:00Z`) : undefined,
+        expiry: values.expiry ? endOfDay(values.expiry) : undefined,
       }].sort((a, b) => a.username.localeCompare(b.username));
       return action === "user.add" ? { text: `user added: ${name}` } : access;
     case "user.link":
@@ -340,10 +502,10 @@ function apply(request: ActionRequest, plan: Plan): Result {
       if (person) person.disabled = action === "user.disable";
       return { text: `user ${action === "user.disable" ? "disabled" : "enabled"}: ${name}` };
     case "user.expiry-set":
-      if (person) person.expiry = Date.parse(`${values.date}T00:00:00Z`);
+      if (person) Object.assign(person, { expiry: endOfDay(values.date), disabled: false });
       return { text: `expiry set: ${name} ${values.date}` };
     case "user.expiry-clear":
-      if (person) person.expiry = undefined;
+      if (person) Object.assign(person, { expiry: undefined, disabled: false });
       return { text: `expiry cleared: ${name}` };
     case "user.quota-set": {
       const quota = Number(values["monthly-gb"]) || Number(values["monthly-bytes"]) / GB;
@@ -507,6 +669,7 @@ function answer(method: string, args: any[]): unknown {
     case "Catalog": return catalog;
     case "Servers": return { items: servers.map((row) => ({ ...row, profileOptions: options(row) })) };
     case "Users": return { items: people.map(user) };
+    case "Groups": return groups();
     case "ConnectionProfiles": return profiles(args[0]);
     case "CheckUsers": return { items: people.map((person) => person.username) };
     case "DeskConfigure": checking = !!args[0]?.enabled; return snapshot();
@@ -515,6 +678,9 @@ function answer(method: string, args: any[]): unknown {
     case "ObserverStatus": return observer();
     case "OperationList": return jobs();
     case "OperationPlan": return makePlan(args[0]);
+    case "OperationReview": return review(args[0]);
+    // The demo asks nobody about new versions.
+    case "ReleaseStatus": return { available: false, on: false, installed: "" };
     case "OperationStart": {
       const saved = plans.get(args[0].planId);
       if (!saved) throw new Error("STALE_PLAN");

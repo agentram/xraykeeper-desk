@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contextualActions, actionGroup } from "./actions.ts";
+import { contextualActions, actionGroup, offeredFields } from "./actions.ts";
 import { serverSignal, poolSignal } from "./haModel.ts";
 import { toolName, toolJobState, toolJobLabel } from "./toolModel.ts";
 import { uiCopy } from "./strings/index.ts";
@@ -15,6 +15,12 @@ const proxy = {
   ],
 } as Server;
 const now = new Date().toISOString();
+test("a form does not offer to overrule a newer version, and shows a group only when there is one", () => {
+  const action = { id: "user.add", fields: ["username", "group", "allow-no-server", "allow-older-version"].map((name) => ({ name })) } as unknown as Action;
+  const names = (hasGroups: boolean) => offeredFields(action, hasGroups).map((field) => field.name);
+  assert.deepEqual(names(false), ["username"]);
+  assert.deepEqual(names(true), ["username", "group"]);
+});
 function ha(values: (boolean | null)[]): HAStatus {
   return {
     supported: true,

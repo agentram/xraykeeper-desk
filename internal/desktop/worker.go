@@ -178,7 +178,7 @@ func (w *Worker) call(ctx context.Context, method string, params, target any) er
 			return errWorker
 		}
 		if response.value.Error != nil {
-			return errors.New(response.value.Error.Code)
+			return response.value.Error
 		}
 		if protocol.Decode(response.value.Result, target) != nil {
 			w.Close()
@@ -213,6 +213,9 @@ func (w *Worker) Check(ctx context.Context, request dto.CheckRequest) (dto.Check
 	return result, err
 }
 
+// usersPage is the largest page that Core gives. Core reads all people for each page.
+const usersPage = 100
+
 func (w *Worker) Users(ctx context.Context, cursor string) (dto.UserPage, error) {
 	var result dto.UserPage
 	if len(cursor) > 4096 {
@@ -221,7 +224,7 @@ func (w *Worker) Users(ctx context.Context, cursor string) (dto.UserPage, error)
 	err := w.call(ctx, "users.list", struct {
 		Cursor string `json:"cursor"`
 		Limit  int    `json:"limit"`
-	}{cursor, 50}, &result)
+	}{cursor, usersPage}, &result)
 	return result, err
 }
 

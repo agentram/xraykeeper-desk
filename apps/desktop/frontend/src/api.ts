@@ -11,7 +11,10 @@ export type SubscriptionState = 'off' | 'pending' | 'published';
 /** Whether saved server settings wait for a deploy (Core 1.17.0+). */
 export type DeployState = 'never' | 'unknown' | 'current' | 'pending';
 export interface ServerPage { items: Server[]; nextCursor?: string }
-export interface User { missingNodes?: number; nodeIds?: string[]; username: string; configuredNodes: number; enabledNodes: number; eligibleNodes: number; disabledNodes: number; expiredNodes: number; blockedNodes: number; earliestExpiry?: string; quotaMinBytes: number; quotaMaxBytes: number; defaultQuotaNodes?: number; unmeteredNodes?: number; policyDiff: boolean; identityConflict: boolean }
+export interface User { missingNodes?: number; nodeIds?: string[]; username: string; configuredNodes: number; enabledNodes: number; eligibleNodes: number; disabledNodes: number; expiredNodes: number; blockedNodes: number; earliestExpiry?: string; quotaMinBytes: number; quotaMaxBytes: number; defaultQuotaNodes?: number; unmeteredNodes?: number; policyDiff: boolean; identityConflict: boolean; groups?: string[]; /** No server in use has this person. */ withoutServer?: boolean }
+/** People of a group can use only its servers. A server that follows is in it because of its HA entry. */
+export interface Group { name: string; servers: GroupServer[]; peopleTotal: number }
+export interface GroupServer { serverId: string; name: string; inUse: boolean; follows: boolean }
 export interface UserPage { items: User[]; nextCursor?: string }
 export interface CheckUserPage { items: string[]; nextCursor?: string }
 
@@ -24,6 +27,7 @@ export const backend = {
   hello: () => invoke<{protocolVersion: number; engineVersion: string}>('Hello'),
   servers: (cursor = '') => invoke<ServerPage>('Servers', cursor),
   users: (cursor = '') => invoke<UserPage>('Users', cursor),
+  groups: () => invoke<Group[] | null>('Groups'),
   connectionProfiles: (enabled: string[]) => invoke<CoreProfile[]>('ConnectionProfiles', enabled),
   checkUsers: (serverId: string, cursor = '') => invoke<CheckUserPage>('CheckUsers', serverId, cursor),
 };

@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -288,6 +289,26 @@ func (n *Nodes) SetBroken(broken bool) error {
 	return nil
 }
 
+// Lets tells whether the access rules that the node has let this person in.
+func (n *Nodes) Lets(host, username string) (bool, error) {
+	state, err := load(filepath.Join(n.state, host))
+	return slices.ContainsFunc(state.Policies, func(policy model.UserPolicy) bool {
+		return policy.Username == username && policy.Enabled
+	}), err
+}
+
+// SetDown decides whether the node answers at all.
+func (n *Nodes) SetDown(host string, down bool) error {
+	file := filepath.Join(n.state, host, downFile)
+	if down {
+		return os.WriteFile(file, nil, 0o600)
+	}
+	return os.Remove(file)
+}
+
+// downFile exists while a node does not answer.
+const downFile = "down"
+
 // ChangeElsewhere makes the node look as if another computer had changed it: it names a change that
 // no workspace knows, and has one more user.
 func (n *Nodes) ChangeElsewhere(host, username string) error {
@@ -336,6 +357,10 @@ func run(tool string, args []string) int {
 	}
 	host, _, _ = strings.Cut(host, ":")
 	state := os.Getenv(stateVariable)
+	if _, err := os.Stat(filepath.Join(state, host, downFile)); err == nil {
+		fmt.Fprintf(os.Stderr, "ssh: connect to host %s port 22: Connection refused\n", host)
+		return 255
+	}
 	if tool == "scp" {
 		// The worker uploads a rendered config; the fake node only accepts it.
 		return 0
@@ -410,6 +435,11 @@ func run(tool string, args []string) int {
 	case strings.Contains(command, "/notify\""):
 		// Telegram notifications are best effort.
 		return 0
+	case strings.Contains(command, "| curl -sS -K -"):
+		if out, err := agentCalls(filepath.Join(state, host), os.Stdin); err == nil {
+			fmt.Print(out)
+			return 0
+		}
 	case strings.Contains(command, "curl") && strings.Contains(command, "XRAYKEEPER_HTTP_STATUS"):
 		if out, err := agent(filepath.Join(state, host), command); err == nil {
 			fmt.Print(out)
@@ -469,6 +499,37 @@ var (
 	curlMethod = regexp.MustCompile(`-X ([A-Z]+)`)
 )
 
+// agentCalls answers the calls that come on the input, a path and an escaped JSON body in each line:
+// Core 2.4 changes many users that way.
+func agentCalls(dir string, input io.Reader) (string, error) {
+	raw, err := io.ReadAll(input)
+	if err != nil {
+		return "", err
+	}
+	pause(filepath.Dir(dir))
+	unlock, err := lock(dir)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	state, err := load(dir)
+	if err != nil {
+		return "", err
+	}
+	unescape := strings.NewReplacer(`\\`, `\`, `\"`, `"`)
+	var out strings.Builder
+	for line := range strings.Lines(string(raw)) {
+		path, body, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+		target, err := url.Parse(path)
+		if err != nil {
+			return "", err
+		}
+		answer, status, _ := state.answer("POST", target, []byte(unescape.Replace(body)))
+		fmt.Fprintf(&out, "%s\nXRAYKEEPER_HTTP_STATUS:%d\n", answer, status)
+	}
+	return out.String(), save(dir, state)
+}
+
 // agent answers one curl command as xraykeeper-agent would, each body followed by the status
 // marker the worker parses.
 func agent(dir, command string) (string, error) {
@@ -487,7 +548,14 @@ func agent(dir, command string) (string, error) {
 		pause(filepath.Dir(dir))
 	}
 	var payload []byte
-	if _, body, ok := strings.Cut(command, "<<'JSON'"); ok {
+	if strings.Contains(line, "--data-binary @-") {
+		// Core 2.4 sends a large body on the input.
+		raw, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return "", err
+		}
+		payload = raw
+	} else if _, body, ok := strings.Cut(command, "<<'JSON'"); ok {
 		if _, data, ok := strings.Cut(body, "\n"); ok {
 			payload = []byte(strings.TrimSuffix(strings.TrimSpace(data), "JSON"))
 		}

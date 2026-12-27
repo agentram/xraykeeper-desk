@@ -1,6 +1,6 @@
 import type { Language } from "./messages.ts";
 
-/** Copies of the workspace, changes from another computer, settings and certificates (Core 2.2). */
+/** Copies of the workspace, changes from another computer, settings and certificates (Core 2.2), groups and lists of people (Core 2.4). */
 export const codeTexts: Record<string, Record<Language, string>> = {
   COPY_FOLDER_MISSING: {
     en: "The folder for copies is not there. Connect the drive or choose another folder.",
@@ -201,5 +201,65 @@ export const codeTexts: Record<string, Record<Language, string>> = {
     en: "This sends subscriptions, and Desk could not check whether they wait after a restore. Compare the list of users first.",
     ru: "Это отправит подписки, а проверить, ждут ли они после восстановления, не удалось. Сначала сверьте список пользователей.",
     zh: "这会发送订阅，而 Desk 无法检查它们是否因恢复而等待。请先核对用户列表。",
+  },
+  GROUP_NOT_FOUND: {
+    en: "This group is not there any more. Open the list again.",
+    ru: "Этой группы больше нет. Откройте список ещё раз.",
+    zh: "该群组已不存在。请重新打开列表。",
+  },
+  GROUP_EXISTS: {
+    en: "There is a group with this name already. Choose another name.",
+    ru: "Группа с таким названием уже есть. Выберите другое.",
+    zh: "已有同名群组。请选择其他名称。",
+  },
+  GROUP_INVALID: {
+    en: "This name cannot be used for a group. It can have 64 characters at most, without commas, quotes and line breaks.",
+    ru: "Такое название не подходит. Можно до 64 символов, без запятых, кавычек и переносов строк.",
+    zh: "无法使用此群组名称。最多 64 个字符，不能包含逗号、引号和换行。",
+  },
+  GROUP_SERVER_IS_BACKEND: {
+    en: "This server is behind an HA entry server. Choose the entry server, and the servers behind it come with it.",
+    ru: "Этот сервер стоит за входным HA-сервером. Выберите входной сервер — остальные добавятся вместе с ним.",
+    zh: "此服务器位于高可用入口服务器之后。请选择入口服务器，其后的服务器会一并加入。",
+  },
+  USER_NOT_IN_GROUP: {
+    en: "Somebody of the selected people is not in this group. Select only its people.",
+    ru: "Кто-то из выбранных не состоит в этой группе. Выберите только её людей.",
+    zh: "所选的人中有人不在该群组中。请只选择其成员。",
+  },
+  PERSON_WITHOUT_SERVER: {
+    en: "After this somebody would have no server at all. Add a server to the group or another group to the person.",
+    ru: "После этого кто-то остался бы совсем без сервера. Добавьте сервер в группу или человека в другую группу.",
+    zh: "此更改会使某人没有任何服务器。请为群组添加服务器，或将此人加入其他群组。",
+  },
+  ACCESS_NOT_CONFIRMED: {
+    en: "Stopped before a step that changes who can use which servers. This step changed nothing.",
+    ru: "Остановлено перед шагом, который меняет, кто какими серверами пользуется. Этот шаг ничего не изменил.",
+    zh: "已在会改变谁可以使用哪些服务器的步骤之前停止。该步骤未做任何更改。",
+  },
+  PEOPLE_INVALID: {
+    en: "The list of people has mistakes, so nothing was changed.",
+    ru: "В списке людей есть ошибки, поэтому ничего не изменилось.",
+    zh: "用户列表有错误，因此没有进行任何更改。",
+  },
+  IDENTITY_CONFLICT: {
+    en: "A person has different keys on different servers. Repair the user records first.",
+    ru: "У человека на разных серверах разные ключи. Сначала исправьте записи пользователя.",
+    zh: "某人在不同服务器上的密钥不同。请先修复用户记录。",
+  },
+  NO_ENABLED_SERVERS: {
+    en: "There is no server in use. Add one or bring one back into use first.",
+    ru: "Нет ни одного работающего сервера. Сначала добавьте сервер или верните его в работу.",
+    zh: "没有正在使用的服务器。请先添加或恢复一台服务器。",
+  },
+  RELEASE_SETTINGS_NOT_SAVED: {
+    en: "Desk could not save this choice. Check that the disk is not full.",
+    ru: "Desk не смог сохранить этот выбор. Проверьте, что на диске есть место.",
+    zh: "Desk 无法保存此选择。请检查磁盘空间。",
+  },
+  BROWSER_UNAVAILABLE: {
+    en: "The browser did not open. Open the project's releases on GitHub yourself.",
+    ru: "Браузер не открылся. Откройте страницу релизов проекта на GitHub сами.",
+    zh: "浏览器未打开。请自行打开项目的 GitHub 发布页面。",
   },
 };

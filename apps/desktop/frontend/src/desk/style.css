@@ -649,6 +649,9 @@ h4 {
 .desk-form p {
   font-size: 13px;
 }
+.desk-names {
+  font-size: 13px;
+}
 .desk-form label {
   display: flex;
   flex-direction: column;
@@ -2231,7 +2234,7 @@ progress[data-level="warn"] {
 .desk-users-table th {
   padding: 12px 10px;
 }
-.desk-users-table td:first-child {
+.desk-users-table td:has(.desk-person) {
   min-width: 130px;
 }
 /* Headers wrap too: "Осталось трафика" takes two short lines, not one wide column. */
@@ -2240,7 +2243,7 @@ progress[data-level="warn"] {
   vertical-align: bottom;
 }
 /* Access states wrap between words, not inside them ("Часть подключений"). */
-.desk-users-table td:nth-child(2) {
+.desk-users-table td:has(.desk-person) + td {
   min-width: 150px;
 }
 .desk-users-table .desk-signal,
@@ -2732,4 +2735,136 @@ progress[data-level="warn"] {
   padding-inline: 0;
   margin-top: 12px;
   font-size: 13px;
+}
+.desk-more {
+  display: block;
+  margin: 16px auto;
+}
+
+/* Several people at once, groups, and the note about a new version */
+.desk-users-table .desk-pick {
+  width: 36px;
+  padding-right: 0;
+}
+.desk-pick input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.desk-users-table tr.selected {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+/* At the bottom edge of the window: the rows stay where they are when it appears. */
+.desk-users-panel {
+  overflow: visible;
+}
+.desk-many {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line-strong);
+  border-radius: 0 0 13px 13px;
+  background: var(--surface-raised);
+}
+.desk-many p {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 13px;
+}
+.desk-many small {
+  color: var(--warn);
+}
+.desk-many > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk-table-toolbar select {
+  min-height: 44px;
+  max-width: 200px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.desk-groups .table-scroll {
+  margin-top: 12px;
+}
+.desk-groups .desk-table th[scope="row"] {
+  color: var(--text);
+  font-size: 13px;
+}
+.desk-group-actions {
+  text-align: right;
+}
+.desk-group-actions button + button {
+  margin-left: 14px;
+}
+.desk-person-groups > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk-choice {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.desk-choice > div {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.desk-choice small {
+  color: var(--secondary);
+}
+.desk-problems {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.desk-sidebar-bottom button.desk-new-version {
+  padding: 4px 0;
+  color: var(--accent);
+  font-size: 12px;
+}
+.desk-release-command {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.desk-release-command code {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+/* The fields of a form, turned off together while Desk works. */
+.desk-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.desk-fields:empty {
+  display: none;
+}
+.desk-access-question {
+  padding: 0;
+}
+.desk-access-answer {
+  display: flex;
+  gap: 8px;
 }

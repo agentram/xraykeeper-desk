@@ -16,7 +16,7 @@ export function TakeOver({ language, servers, server: chosen, panel, onStarted, 
   const [done, setDone] = useState(false);
   // The server changed again between the first look and the yes.
   const [changed, setChanged] = useState(false);
-  const { run, job, busy, error } = useOperation(panel, onStarted);
+  const { run, job, busy, error, asked } = useOperation(panel, onStarted);
   const wanted = useRef(server);
   async function preview(name: string) {
     wanted.current = name;
@@ -68,6 +68,7 @@ export function TakeOver({ language, servers, server: chosen, panel, onStarted, 
       busy={busy}
       job={job}
       error={error}
+      asked={asked}
       onClose={onClose}
       onSubmit={() => {
         if (done) onNext("deploy", server);

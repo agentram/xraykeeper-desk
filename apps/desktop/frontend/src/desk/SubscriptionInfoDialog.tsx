@@ -31,7 +31,7 @@ export function SubscriptionInfoDialog({
   const [draft, setDraft] = useState(empty);
   const [saved, setSaved] = useState(false);
   const [other, setOther] = useState<string[]>([]);
-  const { run, job, busy, error, setError } = useOperation(panel, onStarted);
+  const { run, job, busy, error, setError, asked } = useOperation(panel, onStarted);
   useEffect(() => {
     void run({ action: "subscription.info", values: {}, arguments: [] }).then((result) => {
       if (!result) return;
@@ -77,6 +77,7 @@ export function SubscriptionInfoDialog({
       busy={busy}
       job={job}
       error={heldBack ? null : error}
+      asked={asked}
       onClose={onClose}
       onSubmit={() => {
         if (changed && !broken && !busy && !done) void save();

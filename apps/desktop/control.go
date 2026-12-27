@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"xraykeeper/internal/app/dto"
+	"xraykeeper/internal/desktop"
 	operations "xraykeeper/internal/operations/api"
 )
 
@@ -20,18 +21,47 @@ func (s *DeskService) Catalog(ctx context.Context) ([]operations.Action, error) 
 	defer cancel()
 	return w.Catalog(ctx)
 }
+
+// planLimit is for a list of thousands of people on a slow computer. Other plans take a moment.
+const planLimit = 30 * time.Second
+
 func (s *DeskService) OperationPlan(ctx context.Context, r operations.Request) (operations.Plan, error) {
 	w, e := s.connect()
 	if e != nil {
 		return operations.Plan{}, e
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, planLimit)
 	defer cancel()
 	plan, e := w.OperationPlan(ctx, r)
 	if e == nil {
 		s.plans.add(plan)
 	}
 	return plan, e
+}
+
+// OperationReview is OperationPlan for a list of people: it also returns every problem of the list.
+func (s *DeskService) OperationReview(ctx context.Context, r operations.Request) (desktop.Review, error) {
+	w, e := s.connect()
+	if e != nil {
+		return desktop.Review{}, e
+	}
+	ctx, cancel := context.WithTimeout(ctx, planLimit)
+	defer cancel()
+	review, e := w.OperationReview(ctx, r)
+	if e == nil && review.Plan != nil {
+		s.plans.add(*review.Plan)
+	}
+	return review, e
+}
+
+func (s *DeskService) Groups(ctx context.Context) ([]dto.Group, error) {
+	w, e := s.connect()
+	if e != nil {
+		return nil, e
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return w.Groups(ctx)
 }
 
 // OperationStart asks for usersCompared when the operation sends subscriptions that wait after a

@@ -15,3 +15,5 @@ export * from "./invitation.ts";
 export * from "./copies.ts";
 export * from "./codes.ts";
 export * from "./serverTasks.ts";
+export * from "./people.ts";
+export * from "./release.ts";

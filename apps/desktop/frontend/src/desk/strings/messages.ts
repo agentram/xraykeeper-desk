@@ -2,6 +2,7 @@ import { codeTexts } from "./codes.ts";
 import { uiCopy } from "./ui.ts";
 import { operatorCopy } from "./operator.ts";
 import { actionLabels } from "./actions.ts";
+import { peopleCopy } from "./people.ts";
 export type Language = "en" | "ru" | "zh";
 const en = {
   missingAssignments:
@@ -75,6 +76,7 @@ const en = {
   checking: "Checking…",
   disabled: "Access disabled",
   expired: "Access expired",
+  noServer: "No server",
   blocked: "Traffic limit reached",
   noData: "No data yet",
   traffic: "Traffic used",
@@ -278,6 +280,7 @@ const ru: Messages = {
   checking: "Проверяем…",
   disabled: "Доступ отключён",
   expired: "Срок доступа истёк",
+  noServer: "Нет сервера",
   blocked: "Лимит трафика исчерпан",
   noData: "Данных пока нет",
   traffic: "Использовано",
@@ -475,6 +478,7 @@ const zh: Messages = {
   checking: "正在检查…",
   disabled: "访问已停用",
   expired: "访问已过期",
+  noServer: "没有服务器",
   blocked: "流量额度已用完",
   noData: "暂无数据",
   traffic: "已用流量",
@@ -682,6 +686,10 @@ export function errorMessage(error: unknown, language: Language): string {
     return language === "ru" ? "Данные изменены более новой версией XrayKeeper. Обновите XrayKeeper Desk."
       : language === "zh" ? "数据已被更新版本的 XrayKeeper 修改。请更新 XrayKeeper Desk。"
       : "A newer version of XrayKeeper changed this data. Update XrayKeeper Desk.";
+  if (text.includes("SERVER_NEWER"))
+    return language === "ru" ? "Этот сервер настроен более новой версией XrayKeeper. На нём ничего не изменено. Обновите XrayKeeper Desk."
+      : language === "zh" ? "此服务器由更新版本的 XrayKeeper 设置，未对其做任何更改。请更新 XrayKeeper Desk。"
+      : "A newer version of XrayKeeper set up this server. Nothing was changed on it. Update XrayKeeper Desk.";
   if (text.includes("SERVER_NOT_READY"))
     return language === "ru" ? "Сервер не готов к установке, на нём ничего не изменено. Проверьте доступ по SSH: отчёт покажет, что исправить."
       : language === "zh" ? "服务器尚未准备好安装，未做任何更改。请运行 SSH 访问检查，报告会说明需要修复的内容。"
@@ -707,6 +715,7 @@ export function fieldName(name: string, language: Language): string {
   const t = messages(language);
   const names: Record<string, string> = {
     username: t.user,
+    group: peopleCopy(language).addGroup,
     name: t.name,
     host: t.address,
     domain: t.domain,

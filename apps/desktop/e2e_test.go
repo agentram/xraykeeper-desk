@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,7 +58,7 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	// Workers inherit PATH when they start, so the fake nodes come first.
 	nodes := fakenode.Install(t)
@@ -146,15 +147,73 @@ func TestDeskBrowserJourneys(t *testing.T) {
 	defer nodeServer.Close()
 
 	restoreServer := serveNewComputer(t, ctx, fixture, cfg, nodes, web)
+	peopleServer := servePeople(t, ctx, fixture, cfg, nodes, web)
 
 	cmd := exec.CommandContext(ctx, "npm", "run", "e2e")
 	cmd.Dir = "frontend"
 	cmd.Env = append(os.Environ(), "HOME="+home, "XRAYKEEPER_E2E_DESK_URL="+server.URL, "XRAYKEEPER_E2E_NODES_URL="+nodeServer.URL,
-		"XRAYKEEPER_E2E_NEW_URL="+restoreServer.URL)
+		"XRAYKEEPER_E2E_NEW_URL="+restoreServer.URL, "XRAYKEEPER_E2E_PEOPLE_URL="+peopleServer.URL)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("%v\n%s", err, nodes.Log())
 	}
+}
+
+// servePeople serves Desk with a workspace for groups and many people, whose servers are fake nodes, and
+// with a newer release on a local stand-in for GitHub.
+func servePeople(t *testing.T, ctx context.Context, fixture string, cfg desktop.Config, nodes *fakenode.Nodes, web fs.FS) *httptest.Server {
+	t.Helper()
+	var asked atomic.Int32
+	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_ = json.NewEncoder(w).Encode(map[string]string{"tag_name": "99.0.0",
+			"body": "Embeds Core 99.0.0. Update both.\n\n- **Something new.** The details (#1).\n\n## Packages\n"})
+	}))
+	t.Cleanup(github.Close)
+	settings := t.TempDir()
+	// The last question was long ago.
+	if err := os.WriteFile(filepath.Join(settings, "new-versions.json"), []byte(`{"askedAt":"2026-01-01T00:00:00Z"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.DataDir = nodes.Workspace(t, ctx, fixture)
+	service := newDeskService(cfg, settings, &memoryKeychain{})
+	service.releases = desktop.NewReleases(deskVersion, settings, github.URL)
+	if err := service.ServiceStartup(ctx, application.ServiceOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = service.ServiceShutdown() })
+	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.FS(web)))
+	store, err := local.Open(ctx, cfg.DataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, err := store.GetServerByName(ctx, "Backup fixture")
+	if err := errors.Join(err, store.Close()); err != nil {
+		t.Fatal(err)
+	}
+	mux.HandleFunc("POST /fixture/down", func(w http.ResponseWriter, r *http.Request) {
+		if err := nodes.SetDown(backup.Host, r.URL.Query().Get("on") == "true"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /fixture/lets", func(w http.ResponseWriter, r *http.Request) {
+		lets, err := nodes.Lets(backup.Host, r.URL.Query().Get("name"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(lets)
+	})
+	mux.HandleFunc("GET /fixture/release-requests", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(asked.Load())
+	})
+	mux.Handle("POST /wails/runtime", deskRuntime(service))
+	page := httptest.NewServer(mux)
+	t.Cleanup(page.Close)
+	return page
 }
 
 // serveNewComputer serves Desk with an empty workspace, and tells the journey where the copy of
@@ -220,7 +279,7 @@ func deskRuntime(service *DeskService) http.HandlerFunc {
 				Args []json.RawMessage `json:"args"`
 			} `json:"args"`
 		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&envelope); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&envelope); err != nil {
 			http.Error(w, "invalid runtime request", http.StatusBadRequest)
 			return
 		}

@@ -8,6 +8,8 @@ import type { ActionRequest, Job, Result } from "./api";
 import type { Language } from "./strings";
 import { asksToCompare, sendsSubscriptions } from "./copyModel";
 import type { Held } from "./copyModel";
+import { AccessQuestion, useAccessQuestion } from "./AccessQuestion";
+import { askNoServer } from "./peopleModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { requestKey } from "./model";
 import { OperationNotes } from "./OperationNotes";
@@ -102,8 +104,12 @@ export function ServerWizard({
     };
   }, []);
   const shown = usePanelJobs(panel);
+  const { asked, confirm } = useAccessQuestion();
   async function run(input: ActionRequest): Promise<Result> {
-    const plan = await desk.plan(input);
+    const plan = (await askNoServer(input, async (one) => ({ plan: await desk.plan(one) }))).plan!;
+    // The step before has ended: its progress would stand above the question.
+    if (alive.current) setJob(null);
+    await confirm(plan);
     const started = await desk.start(plan, requestKey(), compared);
     if (alive.current) setJob(started);
     shown.started(started);
@@ -595,7 +601,8 @@ export function ServerWizard({
         {(step === 1 || step === 2) && mustCompare && !busy && (
           <HeldConfirm language={language} unknown={held === "unknown"} compared={compared} onCompared={setCompared} />
         )}
-        {busy && (
+        {asked && <AccessQuestion asked={asked} language={language} />}
+        {busy && !asked && (
           <div role="status" aria-live="polite">
             {job ? <JobProgress job={job} language={language} /> : <progress aria-label={t.preparing} />}
           </div>

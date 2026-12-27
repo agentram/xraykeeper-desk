@@ -5,10 +5,13 @@ import { asksToCompare, sendsSubscriptions } from "./copyModel";
 import type { Held } from "./copyModel";
 import { HeldConfirm } from "./HeldSubscriptions";
 import { OperationNotes } from "./OperationNotes";
-import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, usersCopy, invitationCopy } from "./strings";
+import { AccessPreview } from "./AccessPreview";
+import { offeredFields } from "./actions";
+import { accessNotes, askNoServer, nameList, switchedOff, turnsOn } from "./peopleModel";
+import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy } from "./strings";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
-import type { Server, User } from "../api";
+import type { Group, Server, User } from "../api";
 import { desk } from "./api";
 import type { Action, Job, Plan, Result, Field } from "./api";
 import type { Language } from "./strings";
@@ -31,6 +34,7 @@ export function ActionDialog({
   language,
   servers,
   users,
+  groups,
   jobs,
   onClose,
   onStarted,
@@ -50,6 +54,7 @@ export function ActionDialog({
   language: Language;
   servers: Server[];
   users: User[];
+  groups: Group[];
   jobs: Job[];
   onClose: () => void;
   onStarted: (job?: Job) => void;
@@ -87,6 +92,10 @@ export function ActionDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [confirmation, setConfirmation] = useState("");
+  // Somebody would be left without a server.
+  const [accepted, setAccepted] = useState(false);
+  // The end date turns access on again.
+  const [acceptedOn, setAcceptedOn] = useState(false);
   const [copied, setCopied] = useState(false);
   const [compared, setCompared] = useState(selection.compared === true);
   // The host knows better than the page that subscriptions wait.
@@ -149,6 +158,10 @@ export function ActionDialog({
   const refused = job?.steps.find((step) => step.code === "STATE_OUTDATED")?.target.name ??
     (plan?.targets.length === 1 ? plan.targets[0].name : selectedServer?.name);
   const repeatableCheck = !action.mutation && ["doctor", "user.probe"].includes(action.id);
+  const person = users.filter((user) => user.username === values.username);
+  const turns = action.id === "user.expiry-clear" || (action.id === "user.expiry-set" && turnsOn(values.date ?? ""));
+  // Core also knows it for a person without a server.
+  const onAgain = turns && (switchedOff(person).length > 0 || accessNotes(plan?.access).some((note) => note.code === "ACCESS_TURNED_ON"));
   const word =
     values.username || values.backend || args[0] || values.name || title;
   useEffect(() => {
@@ -230,11 +243,10 @@ export function ActionDialog({
     try {
       const input = { ...values };
       if (action.id === "server.cleanup") input.confirm = "CLEANUP";
-      const created = await desk.plan({
-        action: action.id,
-        values: input,
-        arguments: args,
-      });
+      const request = { action: action.id, values: input, arguments: args };
+      const created = (await askNoServer(request, async (one) => ({ plan: await desk.plan(one) }))).plan!;
+      setAccepted(false);
+      setAcceptedOn(false);
       setPlan(created);
       if (!created.mutation) {
         const started = await desk.start(created, key.current);
@@ -445,6 +457,18 @@ export function ActionDialog({
         </label>
       );
     }
+    if (field.name === "group") {
+      const chosen = groups.find((group) => nameList([group.name]) === value);
+      return (
+        <label key={field.name}>
+          {peopleCopy(language).addGroup}
+          <select value={chosen?.name ?? ""} onChange={(event) => change(event.target.value && nameList([event.target.value]))}>
+            <option value="">{peopleCopy(language).addNoGroup}</option>
+            {groups.map((group) => <option key={group.name}>{group.name}</option>)}
+          </select>
+        </label>
+      );
+    }
     if (field.type === "bool")
       return (
         <label key={field.name} className="desk-check">
@@ -536,15 +560,16 @@ export function ActionDialog({
     "date",
   ];
   const showField = (field: Field) =>
-    !field.advanced || field.name === "server" || field.name === "username";
-  const basic = action.fields
+    !field.advanced || ["server", "username", "group"].includes(field.name);
+  const offered = offeredFields(action, groups.length > 0);
+  const basic = offered
     .filter(showField)
     .sort(
       (a, b) =>
         (order.includes(a.name) ? order.indexOf(a.name) : 99) -
         (order.includes(b.name) ? order.indexOf(b.name) : 99),
     );
-  const advanced = action.fields.filter(
+  const advanced = offered.filter(
     (field) => !showField(field) && field.name !== "confirm",
   );
   // What the user came for. When it is ready it goes above the log and the servers.
@@ -665,7 +690,7 @@ export function ActionDialog({
       )}
       {!plan && !autoStarted.current && (
         <form onSubmit={(event) => void review(event)}>
-          <div className="desk-form">
+          <div className="desk-form"><fieldset className="desk-fields" disabled={busy}>
             {action.id === "user.subscription.create" && <p>{t.subscriptionPrerequisite}</p>}
             {action.arguments.map((field, index) => input(field, index))}
             {basic.map((field) => input(field))}
@@ -677,7 +702,7 @@ export function ActionDialog({
                 </div>
               </details>
             )}
-          </div>
+          </fieldset></div>
           <footer>
             <button type="button" className="button" onClick={onClose}>
               {t.cancel}
@@ -711,6 +736,7 @@ export function ActionDialog({
                   (field) =>
                     !field.secret &&
                     values[field.name] !== undefined &&
+                    (field.name !== "group" || values.group !== "") &&
                     field.name !== "confirm",
                 )
                 .map((field) => (
@@ -724,6 +750,22 @@ export function ActionDialog({
                   </div>
                 ))}
             </dl>
+            <AccessPreview access={plan.access} language={language} quiet asked="ACCESS_TURNED_ON" />
+            {onAgain && (
+              <div className="desk-alert danger">
+                <p>{fill(peopleCopy(language).offNow, { names: values.username })}</p>
+                <label className="desk-check">
+                  <input type="checkbox" checked={acceptedOn} onChange={(event) => setAcceptedOn(event.target.checked)} />
+                  {peopleCopy(language).sureOn}
+                </label>
+              </div>
+            )}
+            {!!plan.access?.withoutServerTotal && (
+              <label className="desk-check">
+                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                {peopleCopy(language).sureNoServer}
+              </label>
+            )}
             <h3>{t.affected}</h3>
             <ul className="desk-targets">
               {plan.targets.map((target) => (
@@ -761,6 +803,8 @@ export function ActionDialog({
               disabled={
                 busy ||
                 (mustCompare && !compared) ||
+                (!!plan.access?.withoutServerTotal && !accepted) ||
+                (onAgain && !acceptedOn) ||
                 ((plan?.destructive ?? action.destructive) &&
                   confirmation !== word)
               }

@@ -1,6 +1,6 @@
 import type { Server, User } from "../api";
-import type { Snapshot, UserLive } from "./api";
-import { accessState, closestQuota, connectedState, isRecent } from "./model.ts";
+import type { Snapshot } from "./api";
+import { accessState, closestQuota, connectedState, isRecent, liveRows } from "./model.ts";
 
 export type UserFilter = "all" | "online" | "attention" | "disabled";
 export const userFilters: UserFilter[] = ["all", "online", "attention", "disabled"];
@@ -9,17 +9,11 @@ const QUOTA_SHARE = 0.1;
 const EXPIRY_DAYS = 7;
 const DAY = 86_400_000;
 
-export function liveRows(snapshot: Snapshot, username: string): UserLive[] {
-  return snapshot.servers
-    .flatMap((server) => server.users)
-    .filter((row) => row.username === username);
-}
-
 /** The filters a user belongs to besides "all". */
 export function userGroups(user: User, snapshot: Snapshot, now = Date.now()): Set<UserFilter> {
   const groups = new Set<UserFilter>(["all"]);
   if (user.eligibleNodes === 0) {
-    groups.add("disabled");
+    groups.add(user.withoutServer ? "attention" : "disabled");
     return groups;
   }
   const rows = liveRows(snapshot, user.username);
@@ -43,6 +37,8 @@ export function filterUsers(
   filter: UserFilter,
   query: string,
   now = Date.now(),
+  /** Only the people of this group of servers; an empty name means the people of no group. */
+  group?: string,
 ) {
   const groups = new Map(users.map((user) => [user.username, userGroups(user, snapshot, now)]));
   const counts = Object.fromEntries(
@@ -55,6 +51,7 @@ export function filterUsers(
   const rows = users.filter(
     (user) =>
       groups.get(user.username)!.has(filter) &&
+      (group === undefined || (group ? user.groups?.includes(group) : !user.groups?.length)) &&
       (!needle || user.username.toLowerCase().includes(needle)),
   );
   return { rows, counts };
@@ -66,6 +63,14 @@ export function daysLeft(user: User, now = Date.now()): number | null {
   if (!Number.isFinite(expiry)) return null;
   if (expiry <= now) return -1;
   return Math.floor((expiry - now) / DAY);
+}
+
+/** When access ends for this last day: the end of the day, UTC. */
+export const endOfDay = (date: string) => Date.parse(`${date}T00:00:00Z`) + DAY;
+/** The last day with access, as YYYY-MM-DD, the same date that somebody chose. */
+export function lastDay(user: User): string {
+  const expiry = user.earliestExpiry ? Date.parse(user.earliestExpiry) : NaN;
+  return Number.isFinite(expiry) ? new Date(expiry - 1).toISOString().slice(0, 10) : "";
 }
 
 export const quotaPresetsGB = [50, 100, 300];

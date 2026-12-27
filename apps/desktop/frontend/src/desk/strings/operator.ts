@@ -271,6 +271,7 @@ const operatorDescriptions: Record<string, [string, string, string]> = {
   "server.test": ["Checks SSH access and server requirements.", "Проверяет SSH-доступ и системные требования сервера.", "检查 SSH 访问和服务器系统要求。"],
   "server.logs": ["Shows recent log entries from the selected service.", "Показывает последние записи выбранной службы.", "显示所选服务器服务的最近日志。"],
   "server.backup": ["Creates a backup of the workspace and the server runtime.", "Создаёт резервную копию рабочего пространства и компонентов сервера.", "备份工作区和服务器运行组件。"],
+  "server.free-space": ["Removes images of earlier versions from the server.", "Удаляет с сервера образы прежних версий.", "删除服务器上旧版本的镜像。"],
   restart: ["Restarts Xray and the XrayKeeper agent on the server.", "Перезапускает Xray и агент XrayKeeper на сервере.", "重启服务器上的 Xray 和 XrayKeeper 代理程序。"],
   "user.link": ["Shows the connection link for the selected server and user.", "Показывает ссылку подключения для выбранных сервера и пользователя.", "显示所选服务器和用户的连接链接。"],
   "user.probe": ["Tests HTTPS through the chosen VPN profile from this computer.", "Проверяет HTTPS через выбранный VPN-профиль с этого компьютера.", "从此电脑通过所选 VPN 配置检查 HTTPS。"],

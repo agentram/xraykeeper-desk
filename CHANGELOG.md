@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.18.0
+
+Embeds Core 2.4.0. Nothing changes for people who are in no group. Update Desk and the command line on every
+computer together.
+
+- **Several people at once.** Select them in the list and change the end date or the traffic limit, turn access
+  off and on, or delete them. One preview shows whom it hits and on which servers (#15).
+- **A new end date turns access on again.** Desk now says so, asks first for one person, and leaves people whose
+  access is turned off out of a common change unless you include them (#15).
+- **Groups of people and servers.** People of a group use only its servers; whoever is in no group uses every
+  server. Desk shows who gets and who loses which server before each change, also when a new server joins an
+  entry server (#15).
+- **Add people from a list** or a CSV file. Desk shows every mistake with its line before anybody is added,
+  shows the limits of the list in GB and asks about one below 1 GB. A file has to be UTF-8 or UTF-16 (#15).
+- **A quick list with 1,000 people.** It opens in about 0.05 s instead of 0.3 s, and new readings no longer hold
+  it up (#15).
+- **A note about a new version** says what is new, whether the servers need a deploy and how to update. Desk asks
+  GitHub once a day at most, sends nothing about you, installs nothing, and you can turn it off (#23).
+- **The list shows the end date that you chose.** It showed the day after it (#15).
+- **Older versions are stopped.** Desk does not change a server that a newer version of XrayKeeper set up, and asks
+  you to update first. 0.17.0 and older do not know this yet (#15).
+- After you make the first group, older versions of Desk and the command line cannot open the workspace, also when
+  you remove the group later.
+
 ## 0.17.0
 
 Embeds Core 2.3.0. Nothing changes for a server until you turn a new connection method on. Update Desk and the

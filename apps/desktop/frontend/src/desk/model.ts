@@ -1,5 +1,5 @@
 import type { User } from "../api";
-import type { UserLive } from "./api";
+import type { Snapshot, UserLive } from "./api";
 export type Tone = "ok" | "warn" | "danger" | "neutral";
 export function isRecent(
   timestamp: string | undefined,
@@ -9,6 +9,24 @@ export function isRecent(
   if (!timestamp) return false;
   const age = now - Date.parse(timestamp);
   return Number.isFinite(age) && age >= 0 && age < seconds * 1000;
+}
+const none: UserLive[] = [];
+const byPerson = new WeakMap<Snapshot["servers"], Map<string, UserLive[]>>();
+
+/** The readings of one person on every server. All readings are sorted once, for a list of a thousand people. */
+export function liveRows({ servers }: Snapshot, username: string): UserLive[] {
+  let people = byPerson.get(servers);
+  if (!people) {
+    people = new Map();
+    for (const { users } of servers)
+      for (const row of users) {
+        const rows = people.get(row.username);
+        if (rows) rows.push(row);
+        else people.set(row.username, [row]);
+      }
+    byPerson.set(servers, people);
+  }
+  return people.get(username) ?? none;
 }
 export function accessState(
   user: User,
@@ -24,9 +42,11 @@ export function accessState(
     | "partial"
     | "failed"
     | "checking"
+    | "noServer"
     | "unknown";
   tone: Tone;
 } {
+  if (user.withoutServer) return { key: "noServer", tone: "warn" };
   if (user.eligibleNodes === 0)
     return {
       key:

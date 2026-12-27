@@ -1,0 +1,487 @@
+{
+ "groups": [
+  {
+   "name": "Family",
+   "servers": [
+    {
+     "serverId": "node-1",
+     "name": "home",
+     "inUse": true,
+     "follows": false
+    }
+   ],
+   "peopleTotal": 2
+  },
+  {
+   "name": "Later",
+   "servers": [],
+   "peopleTotal": 1
+  },
+  {
+   "name": "Work",
+   "servers": [
+    {
+     "serverId": "node-2",
+     "name": "spare",
+     "inUse": true,
+     "follows": false
+    }
+   ],
+   "peopleTotal": 1
+  }
+ ],
+ "previews": {
+  "add": {
+   "id": "plan",
+   "action": "user.many.add",
+   "title": "Add several users",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "node-2",
+     "name": "spare"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": false,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "gains": [
+     {
+      "serverId": "node-1",
+      "server": "home",
+      "inUse": true,
+      "people": [
+       "dan",
+       "emma"
+      ],
+      "total": 2
+     },
+     {
+      "serverId": "node-2",
+      "server": "spare",
+      "inUse": true,
+      "people": [
+       "emma"
+      ],
+      "total": 1
+     }
+    ]
+   }
+  },
+  "disable": {
+   "id": "plan",
+   "action": "user.many.disable",
+   "title": "Disable access of several users",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "node-2",
+     "name": "spare"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": false,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "notes": [
+     "2 users in the list, and 2 of them change"
+    ]
+   }
+  },
+  "extend": {
+   "id": "plan",
+   "action": "user.many.expiry-set",
+   "title": "Set access end date of several users",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "node-2",
+     "name": "spare"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": false,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "notes": [
+     "2 users in the list, and 2 of them change"
+    ]
+   }
+  },
+  "firstGroup": {
+   "id": "plan",
+   "action": "group.create",
+   "title": "Create group",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-2",
+     "name": "spare"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": true,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "losses": [
+     {
+      "serverId": "node-2",
+      "server": "spare",
+      "inUse": true,
+      "people": [
+       "anna"
+      ],
+      "total": 1
+     }
+    ],
+    "notes": [
+     "From now on this workspace opens only in XrayKeeper 2.4.0 or later, also after the last group is removed. The command line and XrayKeeper Desk before 2.4.0 refuse it, so update them on every computer that uses it."
+    ]
+   }
+  },
+  "noServerLeft": {
+   "id": "plan",
+   "action": "group.servers",
+   "title": "Change servers of a group",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": true,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "losses": [
+     {
+      "serverId": "node-1",
+      "server": "home",
+      "inUse": true,
+      "people": [
+       "anna",
+       "boris"
+      ],
+      "total": 2
+     }
+    ],
+    "withoutServer": [
+     "anna"
+    ],
+    "withoutServerTotal": 1
+   }
+  },
+  "remove": {
+   "id": "plan",
+   "action": "user.many.rm",
+   "title": "Delete several users",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "node-2",
+     "name": "spare"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": true,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "losses": [
+     {
+      "serverId": "node-1",
+      "server": "home",
+      "inUse": true,
+      "people": [
+       "anna",
+       "boris"
+      ],
+      "total": 2
+     },
+     {
+      "serverId": "node-2",
+      "server": "spare",
+      "inUse": true,
+      "people": [
+       "boris"
+      ],
+      "total": 1
+     }
+    ]
+   }
+  },
+  "removeGroup": {
+   "id": "plan",
+   "action": "group.remove",
+   "title": "Remove group",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    },
+    {
+     "id": "node-2",
+     "name": "spare"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": true,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "gains": [
+     {
+      "serverId": "node-2",
+      "server": "spare",
+      "inUse": true,
+      "people": [
+       "anna"
+      ],
+      "total": 1
+     }
+    ],
+    "losses": [
+     {
+      "serverId": "node-1",
+      "server": "home",
+      "inUse": true,
+      "people": [
+       "boris"
+      ],
+      "total": 1
+     }
+    ]
+   }
+  },
+  "serverOff": {
+   "id": "plan",
+   "action": "server.disable",
+   "title": "Take server out of use",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-1",
+     "name": "home"
+    }
+   ],
+   "destructive": false,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "withoutServer": [
+     "anna"
+    ],
+    "withoutServerTotal": 1
+   }
+  },
+  "takeOut": {
+   "id": "plan",
+   "action": "group.users",
+   "title": "Change people of a group",
+   "digest": "digest",
+   "targets": [
+    {
+     "id": "node-2",
+     "name": "spare"
+    },
+    {
+     "id": "workspace",
+     "name": "Refresh subscriptions"
+    }
+   ],
+   "destructive": false,
+   "mutation": true,
+   "createdAt": "2027-01-01T00:00:00Z",
+   "access": {
+    "gains": [
+     {
+      "serverId": "node-2",
+      "server": "spare",
+      "inUse": true,
+      "people": [
+       "anna"
+      ],
+      "total": 1
+     }
+    ]
+   }
+  }
+ },
+ "problems": [
+  "there is no group \"Nobody\"; `xraykeeper group list` shows them",
+  "line 2: user x1: the uuid is not valid",
+  "line 3: user x2: quota-bytes must be a number of bytes",
+  "line 4: user x3: \"soon\" is not a date like 2030-12-31",
+  "line 5: the username is missing",
+  "line 7: user x6 x6: email is invalid",
+  "line 8: user anna already exists on home",
+  "line 10: user x7 is in the list twice",
+  "line 11: users boris and BORIS are the same to Xray, which ignores letter case; choose another name and email",
+  "line 13: user x9: another user of the list has the same uuid",
+  "line 1 has several values; start the list with a line that names the columns, for example username,expiry",
+  "the list has a column \"age\"; use each of these at most once: username, email, uuid, expiry, quota-bytes, group, notes, tags",
+  "line 2 has more values than the first line has columns",
+  "line 2 of the list is not readable: extraneous or missing \" in quoted-field",
+  "the list has no people",
+  "line 2: user anna already exists on home",
+  "line 3: user anna is in the list twice",
+  "line 4: user anna is in the list twice",
+  "line 5: user anna is in the list twice",
+  "line 6: user anna is in the list twice",
+  "line 7: user anna is in the list twice",
+  "line 8: user anna is in the list twice",
+  "line 9: user anna is in the list twice",
+  "line 10: user anna is in the list twice",
+  "line 11: user anna is in the list twice",
+  "line 12: user anna is in the list twice",
+  "line 13: user anna is in the list twice",
+  "line 14: user anna is in the list twice",
+  "line 15: user anna is in the list twice",
+  "line 16: user anna is in the list twice",
+  "line 17: user anna is in the list twice",
+  "line 18: user anna is in the list twice",
+  "line 19: user anna is in the list twice",
+  "line 20: user anna is in the list twice",
+  "line 21: user anna is in the list twice",
+  "and 5 more",
+  "line 2: user nobody does not exist"
+ ],
+ "users": [
+  {
+   "missingNodes": 0,
+   "nodeIds": [
+    "node-1"
+   ],
+   "username": "anna",
+   "configuredNodes": 1,
+   "enabledNodes": 1,
+   "eligibleNodes": 1,
+   "disabledNodes": 0,
+   "expiredNodes": 0,
+   "blockedNodes": 0,
+   "earliestExpiry": "2039-01-01T00:00:00Z",
+   "quotaMinBytes": 0,
+   "quotaMaxBytes": 0,
+   "defaultQuotaNodes": 1,
+   "unmeteredNodes": 0,
+   "policyDiff": false,
+   "identityConflict": false,
+   "groups": [
+    "Family"
+   ]
+  },
+  {
+   "missingNodes": 0,
+   "nodeIds": [
+    "node-1",
+    "node-2"
+   ],
+   "username": "boris",
+   "configuredNodes": 2,
+   "enabledNodes": 2,
+   "eligibleNodes": 2,
+   "disabledNodes": 0,
+   "expiredNodes": 0,
+   "blockedNodes": 0,
+   "earliestExpiry": "2039-01-01T00:00:00Z",
+   "quotaMinBytes": 0,
+   "quotaMaxBytes": 0,
+   "defaultQuotaNodes": 2,
+   "unmeteredNodes": 0,
+   "policyDiff": false,
+   "identityConflict": false,
+   "groups": [
+    "Family",
+    "Work"
+   ]
+  },
+  {
+   "missingNodes": 0,
+   "nodeIds": [],
+   "username": "clara",
+   "configuredNodes": 0,
+   "enabledNodes": 0,
+   "eligibleNodes": 0,
+   "disabledNodes": 0,
+   "expiredNodes": 0,
+   "blockedNodes": 0,
+   "earliestExpiry": "2039-01-01T00:00:00Z",
+   "quotaMinBytes": 0,
+   "quotaMaxBytes": 0,
+   "defaultQuotaNodes": 0,
+   "unmeteredNodes": 0,
+   "policyDiff": false,
+   "identityConflict": false,
+   "groups": [
+    "Later"
+   ],
+   "withoutServer": true
+  },
+  {
+   "missingNodes": 0,
+   "nodeIds": [
+    "node-1",
+    "node-2"
+   ],
+   "username": "peter",
+   "configuredNodes": 2,
+   "enabledNodes": 2,
+   "eligibleNodes": 2,
+   "disabledNodes": 0,
+   "expiredNodes": 0,
+   "blockedNodes": 0,
+   "earliestExpiry": "2039-01-01T00:00:00Z",
+   "quotaMinBytes": 0,
+   "quotaMaxBytes": 0,
+   "defaultQuotaNodes": 2,
+   "unmeteredNodes": 0,
+   "policyDiff": false,
+   "identityConflict": false
+  }
+ ]
+}

@@ -21,9 +21,9 @@ type CommandError struct{ Code, Detail string }
 
 func (e *CommandError) Error() string { return e.Code }
 
-// runCommand runs one terminal command of the verified worker and returns what it printed. The
-// input is written to the standard input only. A password must come this way: arguments are visible
-// to other programs of the computer.
+// runCommand runs one terminal command of the verified worker and returns what it printed, also when
+// it failed: with --json that is a document with the reason. The input is written to the standard input
+// only. A password must come this way: arguments are visible to other programs of the computer.
 func runCommand(ctx context.Context, cfg Config, input string, args ...string) (string, error) {
 	if err := verifyWorker(cfg); err != nil {
 		return "", err
@@ -54,7 +54,7 @@ func runCommand(ctx context.Context, cfg Config, input string, args ...string) (
 	case ctx.Err() != nil:
 		return "", &CommandError{Code: "INTERRUPTED"}
 	}
-	return "", commandFailure(stderr.String())
+	return stdout.String(), commandFailure(stderr.String())
 }
 
 // commandFailure reads what the command line prints for an error: "Error: ...", and for the known

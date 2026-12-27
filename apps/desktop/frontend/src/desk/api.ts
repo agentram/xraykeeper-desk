@@ -59,8 +59,12 @@ export interface AccessNote {
   /** ACCESS_TURNED_ON: a hundred names at most. */
   people?: string[];
   peopleTotal?: number;
-  /** SERVER_WAITS */
+  /** SERVER_WAITS, NEW_LINK_WAITS and OPEN_CONNECTIONS */
   servers?: string[];
+  /** ADDRESS_ENDS and ADDRESS_STAYS: phones that were set up with a code, and codes that nobody used yet. */
+  phones?: number;
+  codes?: number;
+  addressSaved?: boolean;
 }
 export interface ServerAccess {
   serverId: string;
@@ -137,6 +141,8 @@ export interface UserLive {
   remainingBytes: number | null;
   quotaEnabled: boolean | null;
   runtimeApplied: boolean | null;
+  /** Networks of the last 24 hours; absent when the server does not say it. */
+  sourceNetworks?: number;
   routesTotal: number;
   routesPassed: number;
   routesFailed: number;

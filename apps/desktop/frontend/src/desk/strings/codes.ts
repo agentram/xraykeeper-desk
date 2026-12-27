@@ -257,6 +257,21 @@ export const codeTexts: Record<string, Record<Language, string>> = {
     ru: "Desk не смог сохранить этот выбор. Проверьте, что на диске есть место.",
     zh: "Desk 无法保存此选择。请检查磁盘空间。",
   },
+  ADDRESS_CHOICE_REQUIRED: {
+    en: "Choose first whether the address of the subscription stays.",
+    ru: "Сначала выберите, останется ли адрес подписки.",
+    zh: "请先选择是否保留订阅地址。",
+  },
+  CONFIRM_REQUIRED: {
+    en: "Nothing was changed, because the change was not confirmed.",
+    ru: "Ничего не изменено: изменение не подтвердили.",
+    zh: "未做任何更改，因为更改未经确认。",
+  },
+  LINK_NOT_SAVED: {
+    en: "Desk does not know the present address of this subscription. Give a one-time code, enter the address that the person has, or make a new one.",
+    ru: "Desk не знает нынешний адрес этой подписки. Выдайте одноразовый код, введите адрес, который есть у человека, или сделайте новый.",
+    zh: "Desk 不知道此订阅的当前地址。请发放一次性代码、输入用户现有的地址，或生成新地址。",
+  },
   BROWSER_UNAVAILABLE: {
     en: "The browser did not open. Open the project's releases on GitHub yourself.",
     ru: "Браузер не открылся. Откройте страницу релизов проекта на GitHub сами.",

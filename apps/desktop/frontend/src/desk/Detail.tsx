@@ -3,7 +3,8 @@ import type { Server, User } from "../api";
 import { desk } from "./api";
 import type { Action, Job, Route, Snapshot, UserLive } from "./api";
 import type { Language } from "./strings";
-import { actionName, messages, peopleCopy, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
+import { manyNetworks } from "./newLinkModel";
+import { actionName, fill, messages, newLinkCopy, peopleCopy, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
 import { bytes, connectedState, isRecent, liveRows, timestamp } from "./model";
 import { ActionBrowser } from "./ActionBrowser";
 import { contextualActions } from "./actions";
@@ -58,6 +59,7 @@ export function Detail({
   const ref = useRef<HTMLDialogElement>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [advanced, setAdvanced] = useState(false);
+  const networks = user && manyNetworks(snapshot, user.username);
   const rows = user ? liveRows(snapshot, user.username) : lastReading?.users ?? [];
   useEffect(() => {
     ref.current?.showModal();
@@ -179,6 +181,12 @@ export function Detail({
             {uiCopy(language).more} <span aria-hidden>⌄</span>
           </button>
         </div>
+        {user && networks && (
+          <section className="desk-alert warn">
+            <p>{fill(newLinkCopy(language).networksHint, { count: networks })}</p>
+            {catalog.some((action) => action.id === "user.new-link") && <button className="button" onClick={() => choose("user.new-link")}>{actionName("user.new-link", "Give a new link", language)}</button>}
+          </section>
+        )}
         {user && onGroup && (
           <section className="desk-person-groups">
             <h3>{peopleCopy(language).groups}</h3>

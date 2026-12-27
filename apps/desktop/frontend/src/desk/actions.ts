@@ -60,10 +60,10 @@ export function actionGroup(action: Action): ActionGroup {
 }
 /**
  * The fields that a form shows. Desk asks about people without a server itself, with their names, and never
- * offers to overrule a newer version. Without groups there is no group to choose.
+ * offers to overrule a newer version. The address of a subscription is asked for only when Core does not know it. Without groups there is no group to choose.
  */
 export function offeredFields(action: Action, hasGroups: boolean) {
-  return action.fields.filter(({ name }) => !["allow-no-server", "allow-older-version"].includes(name) && (name !== "group" || hasGroups));
+  return action.fields.filter(({ name }) => !["allow-no-server", "allow-older-version", "present-address", "new-address"].includes(name) && (name !== "group" || hasGroups));
 }
 export function contextualActions(
   catalog: Action[],

@@ -3,6 +3,7 @@ import { uiCopy } from "./ui.ts";
 import { operatorCopy } from "./operator.ts";
 import { actionLabels } from "./actions.ts";
 import { peopleCopy } from "./people.ts";
+import { newLinkCopy } from "./newLink.ts";
 export type Language = "en" | "ru" | "zh";
 const en = {
   missingAssignments:
@@ -736,6 +737,8 @@ export function fieldName(name: string, language: Language): string {
     "monthly-gb": t.limit,
     "monthly-bytes": t.limit,
     "base-url": t.deliveryAddress,
+    "present-address": newLinkCopy(language).presentAddress,
+    "new-address": newLinkCopy(language).newAddress,
     "confirm-traffic": t.trafficConsent,
     engine: t.tool,
   };

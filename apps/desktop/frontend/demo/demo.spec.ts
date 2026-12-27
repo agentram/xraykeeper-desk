@@ -42,6 +42,60 @@ test("a visitor creates access, sees progress and gets a code, and the page talk
   expect(errors).toEqual([]);
 });
 
+/** Pictures of a view in both themes, for a look at the design. */
+async function shot(page: Page, name: string) {
+  const folder = process.env.XRAYKEEPER_DESK_SCREENSHOTS;
+  if (!folder) return;
+  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+    await page.screenshot({ path: `${folder}/${name}-${theme}.png` });
+  }
+  await page.evaluate((value) => (document.documentElement.dataset.theme = value), before);
+}
+
+test("a person with many networks gets a new link after a question about the address", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  await expect(page.locator(".desk-many-networks")).toHaveText(["14 networks in a day"]);
+  await page.getByRole("button", { name: "mia", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Give a new link" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New link for mia" });
+  const make = dialog.getByRole("button", { name: "Make the new link" });
+  await expect(dialog.getByRole("radio")).toHaveCount(2);
+  await expect(make).toBeDisabled();
+  await dialog.getByRole("radio", { name: /Yes, make a new address/ }).check();
+  await expect(dialog.getByText("need to be set up again: 2. Unused codes that end: 1.")).toBeVisible();
+  await expect(make).toBeEnabled();
+  await shot(page, "new-link-question");
+  await make.click();
+  await expect(dialog.getByRole("img", { name: "Scan to connect" })).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.locator(".desk-person-text")).toHaveText(/^Your VPN has a new address.*https:\/\//s);
+  await shot(page, "new-link-ready");
+});
+
+test("an address that is not saved is explained with three ways on", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  await page.getByRole("button", { name: "emma", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^More actions/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Share access", exact: true }).last().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Issue subscription access" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("select").filter({ has: page.locator('option[value="link"]') }).selectOption("link");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  const ways = dialog.getByRole("alert", { name: "Desk does not know the present address" });
+  await expect(ways.getByRole("button")).toHaveText(["Give a one-time code", "Enter the address", "Make a new address"]);
+  await shot(page, "address-not-saved");
+  await ways.getByRole("button", { name: "Enter the address" }).click();
+  await expect(dialog.getByLabel("Present address of the subscription")).toBeVisible();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByLabel("Present address of the subscription")).toBeFocused();
+  await dialog.getByLabel("Present address of the subscription").fill("https://vpn.example.com/s/one");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByRole("button", { name: "Apply changes" })).toBeVisible();
+});
+
 test("a visitor adds a server and it joins the workspace", async ({ page }) => {
   await page.goto("/?theme=light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

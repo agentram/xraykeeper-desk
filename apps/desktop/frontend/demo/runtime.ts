@@ -42,6 +42,8 @@ interface Person {
   quota: number;
   expiry?: number;
   disabled?: boolean;
+  /** Networks of the last 24 hours. */
+  networks?: number;
   /** The server this person is connected to now. */
   online?: string;
 }
@@ -109,7 +111,7 @@ let people: Person[] = [
   { username: "daniel", used: 18, quota: 100, expiry: Date.now() + 4.5 * DAY },
   { username: "emma", used: 71, quota: 300, online: "paris" },
   { username: "lucas", used: 9, quota: 100 },
-  { username: "mia", used: 93, quota: 100 },
+  { username: "mia", used: 93, quota: 100, networks: 14 },
   { username: "noah", used: 26, quota: 300, online: "helsinki" },
   { username: "olivia", used: 55, quota: 300, online: "helsinki" },
   { username: "sofia", used: 12, quota: 100, online: "paris" },
@@ -174,7 +176,7 @@ function userLive(server: Server, person: Person, at: string): UserLive {
     presenceAt: at, trafficAt: at, accessAt: at, nextCheckAt: iso(Date.now() + 9 * 60_000),
     usedBytes: used, quotaBytes: person.quota * GB, remainingBytes: Math.max(0, person.quota * GB - used),
     quotaEnabled: true, blockedByQuota: false, runtimeApplied: true,
-    routesTotal: routes, routesPassed: routes, routesFailed: 0,
+    routesTotal: routes, routesPassed: routes, routesFailed: 0, sourceNetworks: person.networks ?? 2,
   };
 }
 
@@ -389,7 +391,14 @@ function makePlan(request: ActionRequest): Plan {
     if (!name) throw new Error("INVALID_REQUEST");
     if (people.some((person) => person.username === name)) throw new Error("USER_ALREADY_EXISTS");
   }
-  const access = /^(group|user\.many|server\.backend)\./.test(request.action) ? accessOf(request) : undefined;
+  const { address, format, "present-address": present, "new-address": fresh } = request.values;
+  if (request.action === "user.new-link" && !address) throw new Error("ADDRESS_CHOICE_REQUIRED");
+  // One subscription is older than the version that saves addresses.
+  if (request.action === "user.subscription.issue" && request.values.username === "emma" && format === "link" && !present && !fresh)
+    throw new Error("LINK_NOT_SAVED");
+  const ends = address === "new" || !!fresh;
+  const access = /^(group|user\.many|server\.backend)\./.test(request.action) ? accessOf(request)
+    : address || fresh ? { noteDetails: [{ code: ends ? "ADDRESS_ENDS" : "ADDRESS_STAYS", text: "", phones: 2, codes: 1 }] } : undefined;
   const id = `demo-${++counter}`;
   const plan: Plan = {
     id, action: action.id, title: action.title, digest: id, targets: targets(request), ...(access && { access }),
@@ -489,6 +498,16 @@ function apply(request: ActionRequest, plan: Plan): Result {
         expiry: values.expiry ? endOfDay(values.expiry) : undefined,
       }].sort((a, b) => a.username.localeCompare(b.username));
       return action === "user.add" ? { text: `user added: ${name}` } : access;
+    case "user.new-link": {
+      if (person) person.networks = 1;
+      const sendLink = values.address === "new";
+      const message = {
+        en: sendLink ? "Your VPN has a new address. Add it in your app and remove the old one." : "Your VPN access was renewed. Open your app and update the subscription.",
+        ru: sendLink ? "У вашего VPN новый адрес. Добавьте его в приложение и удалите старый." : "Ваш доступ к VPN обновлён. Откройте приложение и обновите подписку.",
+        zh: sendLink ? "您的 VPN 有新地址。请在应用中添加，并删除旧地址。" : "您的 VPN 访问已更新。请打开应用并更新订阅。",
+      }[values.lang];
+      return { ...(sendLink && access), data: { username: name, address: values.address, sendLink, waiting: [], message } };
+    }
     case "user.link":
     case "user.qr":
     case "user.subscription.issue":

@@ -25,6 +25,7 @@ import { Groups } from "./Groups";
 import { ManyUsers } from "./ManyUsers";
 import type { ManyKind } from "./peopleModel";
 import { ReleaseDialog, ReleaseSetting, useRelease } from "./ReleaseNote";
+import { NewLink } from "./NewLink";
 import { Overview } from "./Overview";
 import type { Notice } from "./Overview";
 import { shareDefaults } from "./usersModel";
@@ -69,6 +70,7 @@ const sameDialog = ["server.set-settings", "subscription.info"];
 type PeopleTask =
   | { kind: "many"; many: ManyKind; names: ReadonlySet<string> }
   | { kind: "add" }
+  | { kind: "link"; username: string }
   | { kind: "group"; change: GroupKind; group?: Group; people?: string[] };
 
 type View = "overview" | "users" | "servers" | "activity";
@@ -216,6 +218,13 @@ export function App() {
     if (heldBanner && value.action.id === "subscription.sync" && !compared) {
       setSelection(null);
       setView("users");
+      return;
+    }
+    if (value.action.id === "user.new-link") {
+      setSelection(null);
+      // Without a name the person is chosen in the list.
+      if (value.values?.username) setPeopleTask({ kind: "link", username: value.values.username });
+      else setView("users");
       return;
     }
     if (/^(group|user\.many)\./.test(value.action.id)) {
@@ -710,6 +719,16 @@ export function App() {
           snapshot={visibleSnapshot}
           onNewGroup={(people) => setPeopleTask({ kind: "group", change: "make", people })}
           onDone={unselect}
+        />
+      )}
+      {peopleTask?.kind === "link" && (
+        <NewLink
+          key={peopleTask.username}
+          username={peopleTask.username}
+          language={language}
+          panel={panelHost}
+          onStarted={onJobChange}
+          onClose={peopleFrame.onClose}
         />
       )}
       {peopleTask?.kind === "add" && <AddPeople {...peopleFrame} groups={groups} />}

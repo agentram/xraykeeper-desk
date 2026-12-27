@@ -3,6 +3,7 @@ export const actionLabels: Record<string, [string, string]> = {
   "subscription.sync": ["Обновить подписки", "刷新订阅"],
   "subscription.list": ["Состояние подписок", "订阅状态"],
   "user.subscription.create": ["Создать подписку", "创建订阅"],
+  "user.new-link": ["Дать новую ссылку", "更换链接"],
   "user.subscription.issue": ["Выдать доступ к подписке", "发放订阅访问"],
   "user.subscription.disable": ["Отключить VPN и подписку", "停用 VPN 和订阅"],
   "server.ha-apply": ["Применить HA-конфигурацию", "应用高可用配置"],

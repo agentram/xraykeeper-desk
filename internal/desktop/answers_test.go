@@ -120,6 +120,9 @@ func answersWorkspace(t *testing.T, ctx context.Context, dir string) {
 	old := add("old", model.ServerRoleVPN, "198.51.100.20", "26.1.1", model.TransportProfileRealityTCPVision)
 	entry := add("entry", model.ServerRoleProxy, "198.51.100.20", "26.12.22", model.TransportProfileRealityTCPVision)
 	plain := add("plain", model.ServerRoleVPN, "fixture.invalid", "26.12.22", model.TransportProfileRealityTCPVision)
+	// Only REALITY lets this one deliver subscriptions.
+	delivers := add("delivers", model.ServerRoleVPN, "fixture.invalid", "26.12.22", model.TransportProfilePlainXHTTP, model.TransportProfileRealityTCPVision)
+	check(store.SetSubscriptionDelivery(ctx, delivers.ID, true))
 	check(store.AddProxyBackend(ctx, &model.ProxyBackend{ProxyServerID: entry.ID, BackendServerID: old.ID, Enabled: true, Priority: 1}))
 	check(store.SetSubscriptionDelivery(ctx, web.ID, true))
 	check(store.AddUser(ctx, &model.User{ServerID: web.ID, Username: "bob", Email: "bob@example.test", UUID: "11111111-1111-4111-8111-111111111111", Enabled: true}))

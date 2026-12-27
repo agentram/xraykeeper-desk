@@ -53,6 +53,18 @@ test("Desk counts the people who have values of their own in the list", () => {
   assert.deepEqual(readPeople("anna\nboris").own, { expiry: 0, "quota-bytes": 0, group: 0 });
 });
 
+test("the usual name of an only column is not added as a person, and is shown", () => {
+  for (const first of ["name", "User", "E-mail", "user_name", "Имя", "Эл. почта", "姓名"]) {
+    const found = readPeople(`${first}\nanna\n\nboris\n`);
+    assert.deepEqual([found.heading, found.csv, found.names, found.lines], [first, "username\nanna\nboris\n", ["anna", "boris"], [1, 2, 4]], first);
+  }
+  // With the known name above it, it is a person; so is any other word.
+  assert.deepEqual(readPeople("username\nName\nanna").names, ["Name", "anna"]);
+  assert.deepEqual([readPeople("anna\nname").heading, readPeople("anna\nname").names], ["", ["anna", "name"]]);
+  // Core names the columns that can be used in a table.
+  assert.equal(readPeople("name,expiry\nanna,2040-01-01").csv, "name,expiry\nanna,2040-01-01\n");
+});
+
 test("the limits of a list are said in GB, and those below 1 GB are named", () => {
   const { limits } = readPeople("username;quota_bytes\nanna;107374182400\nboris;100\nclara;0\ndan;\nemma;many\nfinn;+536870912\n");
   assert.deepEqual(limits.map((row) => row.name), ["boris", "finn", "anna"]);
@@ -213,6 +225,10 @@ test("a group is chosen by the entry of its pool, and only the difference is sen
   // Chosen by itself before it joined the pool: it can still be taken out.
   assert.deepEqual(groupServers(servers, ["back"]).map((row) => [row.server.id, row.behind.map((item) => item.id)]), [["alone", []], ["back", ["entry"]], ["entry", []]]);
   assert.deepEqual(difference(["a", "b"], ["b", "c"]), { add: ["c"], remove: ["a"] });
+  // The group changed meanwhile: what was ticked and cleared is put on the group of now, and who is gone is left out.
+  const edits = new Map([["x", true], ["a", false], ["gone", true]]);
+  assert.deepEqual([...chosenNow(["a", "b"], edits, ["a", "b", "x"])], ["b", "x"]);
+  assert.deepEqual(difference(["b", "new"], chosenNow(["b", "new"], edits, ["b", "new", "x"])), { add: ["x"], remove: [] });
   assert.deepEqual(groupValues({ add: ["c"], remove: [] }), { add: "c" });
   assert.equal(groupNameProblem("family", core.groups), "exists");
   assert.equal(groupNameProblem("FAMILY", core.groups, "Family"), null);
@@ -225,10 +241,6 @@ test("a group is chosen by the entry of its pool, and only the difference is sen
 test("Desk asks before somebody is left without a server, for the actions that can do it", () => {
   for (const id of ["group.create", "group.servers", "group.users", "group.remove", "user.add", "user.many.add", "server.disable", "server.backend.attach", "server.backend.detach"]) assert.ok(asksAboutNoServer(id), id);
   for (const id of ["group.rename", "user.many.rm", "server.remove"]) assert.ok(!asksAboutNoServer(id), id);
-  // The group changed meanwhile: what was ticked and cleared is put on the group of now, and who is gone is left out.
-  const edits = new Map([["x", true], ["a", false], ["gone", true]]);
-  assert.deepEqual([...chosenNow(["a", "b"], edits, ["a", "b", "x"])], ["b", "x"]);
-  assert.deepEqual(difference(["b", "new"], chosenNow(["b", "new"], edits, ["b", "new", "x"])), { add: ["x"], remove: [] });
   assert.deepEqual(allowNoServer({ action: "group.remove", values: { a: "b" }, arguments: ["x"] }).values, { a: "b", "allow-no-server": "true" });
 });
 

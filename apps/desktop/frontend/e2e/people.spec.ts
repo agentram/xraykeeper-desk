@@ -67,7 +67,10 @@ test("every mistake of a list is shown with its line, and nobody is added before
   await expect(page.getByRole("heading", { name: "Create your first user" })).toBeVisible();
 
   await page.getByRole("button", { name: "Add a list" }).click();
-  await list.fill("anna\n\nboris\nclara");
+  await list.fill("anna\nboris");
+  await expect(dialog.getByText("The first person is “anna”.")).toBeVisible();
+  await list.fill("Name\nanna\n\nboris\nclara");
+  await expect(dialog.getByText("The first line “Name” is taken for the name of the column.", { exact: false })).toBeVisible();
   await dialog.getByRole("group", { name: "Traffic limit presets" }).getByRole("button", { name: "100 GB" }).click();
   await check.click();
   await expect(dialog.getByText("3 people will be added: anna, boris, clara")).toBeVisible();
@@ -133,9 +136,6 @@ test("a group takes servers away and gives them back, and says so first", async 
   await expect(row(page, "boris")).toContainText("2 servers");
 });
 
-test("the date, the limit and the access of several people change at once", async ({ page }) => {
-  await openUsers(page);
-  const bar = page.getByRole("region", { name: "Selected: 2 people" });
 test("after a change on another computer the next preview is about the people and the group of now", async ({ page, context }) => {
   // The first window keeps what it read, as between two reads, until it is told to go on.
   let holds = false;
@@ -222,6 +222,9 @@ test("after a change on another computer the next preview is about the people an
   await expect(row(page, "boris")).toContainText("2 servers");
 });
 
+test("the date, the limit and the access of several people change at once", async ({ page }) => {
+  await openUsers(page);
+  const bar = page.getByRole("region", { name: "Selected: 2 people" });
   const select = async () => {
     for (const name of ["anna", "boris"]) await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
   };

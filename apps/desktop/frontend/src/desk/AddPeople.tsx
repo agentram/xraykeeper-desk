@@ -83,6 +83,7 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
           setText(event.target.value);
         }} />
         {tooLong ? <small className="desk-field-problem" role="status">{c.addTooLong}</small> : list.count > 0 && <small role="status">{fill(c.addCount, { people: count })}</small>}
+        {!tooLong && (list.heading || list.names[0]) && <small>{list.heading ? fill(c.addHeading, { name: list.heading }) : fill(c.addFirst, { name: list.names[0] })}</small>}
       </label>
       <label>
         {c.addFile}
@@ -124,9 +125,9 @@ export function AddPeople({ groups, ...frame }: PeopleDialogProps & { groups: Gr
           <select value={group} onChange={(event) => setGroup(event.target.value)}>
             <option value="">{c.addNoGroup}</option>
             {groups.map((item) => <option key={item.name}>{item.name}</option>)}
-          </select>
             {/* A group that is gone stays chosen, and Core says so. */}
             {group && !groups.some((item) => item.name === group) && <option>{group}</option>}
+          </select>
         </label>
       )}
     </ChangeDialog>

@@ -23,6 +23,8 @@ export interface PastedPeople {
   lines: number[];
   /** How many people have a value of their own in these columns. */
   own: { expiry: number; "quota-bytes": number; group: number };
+  /** The first line, when it is taken for the name of the only column and not for a person. */
+  heading: string;
   /** The limits of the list, from the smallest to the largest. */
   limits: { name: string; bytes: number }[];
 }
@@ -34,6 +36,13 @@ const leading = new RegExp(`^${SPACE}`);
 /** Without spaces around it, and in one line. */
 const tidy = (value: string) => value.replace(spaces, " ").replace(/^ | $/g, "");
 
+/** What spreadsheets call a column of people. Points, lines and spaces between the words do not matter. */
+const HEADINGS = new Set([
+  "name", "names", "full name", "user", "users", "user name", "user names", "usernames", "login", "logins", "email", "emails", "e mail", "mail", "email address", "people", "person",
+  "имя", "имена", "фио", "пользователь", "пользователи", "имя пользователя", "логин", "логины", "почта", "эл почта", "электронная почта", "емейл", "люди",
+  "姓名", "名字", "名称", "用户", "用户名", "邮箱", "电子邮件", "电子邮箱",
+]);
+
 /**
  * Reads a pasted list or a file by the rules of Core, and also cells copied from a spreadsheet. Core
  * numbers the lines of the list that it gets, so each person has one line there and Desk knows where
@@ -44,8 +53,12 @@ export function readPeople(text: string): PastedPeople {
   const first = source.split("\n").find(tidy) ?? "";
   const comma = first.includes(",") ? "," : first.includes(";") ? ";" : first.includes("\t") ? "\t" : ",";
   const records = readCells(source, comma);
-  if (!records) return { csv: source, readable: false, count: 0, names: [], lines: [], own: { expiry: 0, "quota-bytes": 0, group: 0 }, limits: [] };
+  if (!records) return { csv: source, readable: false, count: 0, names: [], lines: [], own: { expiry: 0, "quota-bytes": 0, group: 0 }, heading: "", limits: [] };
   const rows = records.filter((record) => record.cells.some(Boolean));
+  const alone = rows[0]?.cells.length === 1 ? rows[0].cells[0] : "";
+  const heading = alone.toLowerCase() !== "username" && HEADINGS.has(alone.toLowerCase().replace(/[-_. ]+/g, " ")) ? alone : "";
+  // Core knows the column by one name alone.
+  if (heading) rows[0] = { ...rows[0], cells: ["username"] };
   const named = rows[0]?.cells.some((value) => value.toLowerCase() === "username");
   // Without column names Core reads one name in a line. It refuses more values, and that is what to say.
   if (rows.length && !named && rows[0].cells.length === 1) rows.unshift({ line: 0, cells: ["username"] });
@@ -56,6 +69,7 @@ export function readPeople(text: string): PastedPeople {
   const own = (name: string) => heads.includes(name) ? people.filter((row) => row.cells[heads.indexOf(name)]).length : 0;
   return {
     readable: true,
+    heading,
     own: { expiry: own("expiry"), "quota-bytes": own("quota-bytes"), group: own("group") },
     // Core reads 0 as the default of the server, and says what is wrong with anything else.
     limits: limit < 0 ? [] : people.map((row) => ({ name: row.cells[column] ?? "", bytes: /^\+?\d+$/.test(row.cells[limit] ?? "") ? Number(row.cells[limit]) : 0 }))
@@ -141,6 +155,17 @@ export function difference(before: Iterable<string>, after: Iterable<string>) {
   return { add: [...now].filter((name) => !old.has(name)), remove: [...old].filter((name) => !now.has(name)) };
 }
 
+/** The choice in a dialog: the group as it is now, with what was ticked or cleared there. */
+export function chosenNow(now: Iterable<string>, edits: ReadonlyMap<string, boolean>, known: Iterable<string>): Set<string> {
+  const chosen = new Set(now);
+  const there = new Set(known);
+  for (const [name, yes] of edits) {
+    if (yes && there.has(name)) chosen.add(name);
+    else chosen.delete(name);
+  }
+  return chosen;
+}
+
 /** The values of a change of a group; empty lists are left out. */
 export function groupValues(change: { add: string[]; remove: string[] }): Record<string, string> {
   return Object.fromEntries(Object.entries(change).filter(([, names]) => names.length).map(([key, names]) => [key, nameList(names)]));
@@ -155,17 +180,6 @@ export const allowNoServer = (request: ActionRequest): ActionRequest => ({ ...re
  * refuses later. Both ways Desk asks again with a yes, shows who it is and lets the person decide.
  */
 export async function askNoServer(request: ActionRequest, ask: (request: ActionRequest) => Promise<Review>): Promise<Review> {
-/** The choice in a dialog: the group as it is now, with what was ticked or cleared there. */
-export function chosenNow(now: Iterable<string>, edits: ReadonlyMap<string, boolean>, known: Iterable<string>): Set<string> {
-  const chosen = new Set(now);
-  const there = new Set(known);
-  for (const [name, yes] of edits) {
-    if (yes && there.has(name)) chosen.add(name);
-    else chosen.delete(name);
-  }
-  return chosen;
-}
-
   if (!asksAboutNoServer(request.action) || request.values["allow-no-server"] === "true") return ask(request);
   let refused: string[] = [];
   try {

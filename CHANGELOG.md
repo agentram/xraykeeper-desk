@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1
+
+- Embeds Core 2.5.0 (`XRAYKEEPER_CORE_COMMIT` 3c408b1). Update Desk and the command line on every computer: a server that 2.5.0 deployed refuses changes from an older version. The check of a server also says which protection it lacks.
+
 ## 0.18.0
 
 Embeds Core 2.4.0. Nothing changes for people who are in no group. Update Desk and the command line on every

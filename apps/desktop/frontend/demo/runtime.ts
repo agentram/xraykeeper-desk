@@ -129,15 +129,15 @@ const share = (server: Server, person: Person) => {
 /** Groups of this demo: the names of their servers and people. A server of a pool has the people of its entry. */
 interface Circle { name: string; servers: string[]; people: string[] }
 let circles: Circle[] = [];
-const entryOf = (server: Server) => servers.find((entry) => entry.backends?.some((link) => link.serverId === server.id)) ?? server;
-const serversOf = (username: string, all = circles) => {
+const entryOf = (server: Server, list: Server[]) => list.find((entry) => entry.backends?.some((link) => link.serverId === server.id)) ?? server;
+const serversOf = (username: string, all = circles, list = servers) => {
   const own = all.filter((circle) => circle.people.includes(username));
-  return own.length ? servers.filter((server) => own.some((circle) => circle.servers.includes(entryOf(server).name))) : servers;
+  return own.length ? list.filter((server) => own.some((circle) => circle.servers.includes(entryOf(server, list).name))) : list;
 };
 const groups = (): Group[] => circles.map((circle) => ({
   name: circle.name, peopleTotal: circle.people.length,
-  servers: servers.filter((server) => circle.servers.includes(entryOf(server).name))
-    .map((server) => ({ serverId: server.id, name: server.name, inUse: server.enabled, follows: entryOf(server) !== server })),
+  servers: servers.filter((server) => circle.servers.includes(entryOf(server, servers).name))
+    .map((server) => ({ serverId: server.id, name: server.name, inUse: server.enabled, follows: entryOf(server, servers) !== server })),
 }));
 const active = (person: Person) => !person.disabled && !(person.expiry && person.expiry <= Date.now());
 
@@ -151,7 +151,7 @@ function user(person: Person): User {
     ...(!own.length && { withoutServer: true }),
     nodeIds: own.map((server) => server.id),
     configuredNodes: own.length,
-    enabledNodes: person.disabled ? 0 : own.length,
+    enabledNodes: own.length,
     eligibleNodes: on,
     disabledNodes: person.disabled ? own.length : 0,
     expiredNodes: !person.disabled && !on ? own.length : 0,
@@ -297,6 +297,17 @@ function circlesAfter({ action, values, arguments: [name, next] }: ActionRequest
   }
 }
 
+/** The servers after one of them joins a pool or leaves it. */
+function linked({ action, values }: ActionRequest): Server[] {
+  const backend = byName(values.backend);
+  if (!backend || !/^server\.backend\.(at|de)tach$/.test(action)) return servers;
+  return servers.map((row) => {
+    if (row !== byName(values.proxy)) return row;
+    const others = (row.backends ?? []).filter((link) => link.serverId !== backend.id);
+    return { ...row, backends: action.endsWith("detach") ? others : [...others, { serverId: backend.id, enabled: true, priority: others.length + 1 }] };
+  });
+}
+
 /** Who gets and who loses which server, in the shape of Core. */
 function accessOf(request: ActionRequest): Plan["access"] {
   const { action, values } = request;
@@ -308,12 +319,12 @@ function accessOf(request: ActionRequest): Plan["access"] {
   const gains: ServerAccess[] = [];
   const losses: ServerAccess[] = [];
   const everybody = [...people.map((person) => person.username), ...added];
-  const was = new Map(everybody.map((name) => [name, added.includes(name) ? [] : serversOf(name)]));
-  const will = new Map(everybody.map((name) => [name, action === "user.many.rm" && listed.includes(name) ? [] : serversOf(name, later)]));
+  const was = new Map(everybody.map((name) => [name, added.includes(name) ? [] : serversOf(name).map((server) => server.id)]));
+  const will = new Map(everybody.map((name) => [name, action === "user.many.rm" && listed.includes(name) ? [] : serversOf(name, later, linked(request)).map((server) => server.id)]));
   for (const server of servers) {
     const row = (who: string[]) => ({ serverId: server.id, server: server.name, inUse: server.enabled, people: who.slice(0, 100), total: who.length });
-    const lost = everybody.filter((name) => was.get(name)!.includes(server) && !will.get(name)!.includes(server));
-    const got = everybody.filter((name) => !was.get(name)!.includes(server) && will.get(name)!.includes(server));
+    const lost = everybody.filter((name) => was.get(name)!.includes(server.id) && !will.get(name)!.includes(server.id));
+    const got = everybody.filter((name) => !was.get(name)!.includes(server.id) && will.get(name)!.includes(server.id));
     if (lost.length) losses.push(row(lost));
     if (got.length) gains.push(row(got));
   }
@@ -351,7 +362,7 @@ function makePlan(request: ActionRequest): Plan {
     if (!name) throw new Error("INVALID_REQUEST");
     if (people.some((person) => person.username === name)) throw new Error("USER_ALREADY_EXISTS");
   }
-  const access = /^(group|user\.many)\./.test(request.action) ? accessOf(request) : undefined;
+  const access = /^(group|user\.many|server\.backend)\./.test(request.action) ? accessOf(request) : undefined;
   const id = `demo-${++counter}`;
   const plan: Plan = {
     id, action: action.id, title: action.title, digest: id, targets: targets(request), ...(access && { access }),
@@ -422,6 +433,8 @@ function applyMany({ action, values }: ActionRequest): Result {
   }
   for (const person of people.filter((row) => names.includes(row.username))) {
     if (action === "user.many.disable" || action === "user.many.enable") person.disabled = action === "user.many.disable";
+    // As in Core, a new end date turns access on again.
+    if (action.startsWith("user.many.expiry-")) person.disabled = false;
     if (action === "user.many.expiry-set") person.expiry = endOfDay(values.date);
     if (action === "user.many.expiry-clear") person.expiry = undefined;
     if (action === "user.many.quota-set" && Number(values["monthly-bytes"])) person.quota = Number(values["monthly-bytes"]) / GB;
@@ -462,10 +475,10 @@ function apply(request: ActionRequest, plan: Plan): Result {
       if (person) person.disabled = action === "user.disable";
       return { text: `user ${action === "user.disable" ? "disabled" : "enabled"}: ${name}` };
     case "user.expiry-set":
-      if (person) person.expiry = endOfDay(values.date);
+      if (person) Object.assign(person, { expiry: endOfDay(values.date), disabled: false });
       return { text: `expiry set: ${name} ${values.date}` };
     case "user.expiry-clear":
-      if (person) person.expiry = undefined;
+      if (person) Object.assign(person, { expiry: undefined, disabled: false });
       return { text: `expiry cleared: ${name}` };
     case "user.quota-set": {
       const quota = Number(values["monthly-gb"]) || Number(values["monthly-bytes"]) / GB;

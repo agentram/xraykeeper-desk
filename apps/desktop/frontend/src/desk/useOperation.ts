@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { desk } from "./api";
 import type { ActionRequest, Job, Plan, Result } from "./api";
 import { requestKey } from "./model";
+import { movesPeople } from "./peopleModel";
 import type { PanelHost } from "./panelJobs";
 import { usePanelJobs } from "./usePanelJobs";
 
@@ -29,7 +30,12 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
     };
   }, []);
   const run = (request: ActionRequest, compared = false) =>
-    follow(async () => desk.start(await desk.plan(request), requestKey(), compared));
+    follow(async () => {
+      const plan = await desk.plan(request);
+      // These dialogs do not show who gets or loses a server, so nobody has agreed to it.
+      if (movesPeople(plan.access)) throw new Error("ACCESS_NOT_CONFIRMED");
+      return desk.start(plan, requestKey(), compared);
+    });
   /** Starts a plan that the person has seen. The same key again does not start it twice. */
   const start = (plan: Plan, key: string) => follow(() => desk.start(plan, key));
   const resume = (id: string) => follow(() => desk.resume(id));

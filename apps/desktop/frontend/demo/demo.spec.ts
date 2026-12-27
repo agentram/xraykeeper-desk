@@ -123,6 +123,38 @@ test("a visitor limits people to servers with a group and sees who loses what fi
   await expect(page.locator(".desk-users-table tbody tr")).toHaveCount(2);
 });
 
+test("a new server that joins a pool waits until the visitor has seen who gets it", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  await page.getByRole("button", { name: "Make a group" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Name of the group" }).fill("Family");
+  await dialog.getByRole("checkbox", { name: "paris-entry" }).check();
+  await dialog.getByRole("checkbox", { name: "alex" }).check();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await dialog.getByRole("checkbox", { name: "Yes, take these servers away" }).check();
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog.getByText("Done. The change is on the servers.")).toBeVisible({ timeout: 25_000 });
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+
+  await go(page, "Servers");
+  await page.getByRole("button", { name: "Add server", exact: false }).first().click();
+  await dialog.getByLabel("Name", { exact: true }).fill("oslo");
+  await dialog.getByLabel(/address/i).first().fill("203.0.113.10");
+  await dialog.locator("select").filter({ has: page.locator("option", { hasText: "paris-entry" }) }).selectOption("paris-entry");
+  await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+  await dialog.getByRole("button", { name: "Trust this key and install", exact: true }).click();
+  const question = dialog.getByRole("region", { name: "This changes who can use which servers" });
+  await expect(question.getByText("oslo: alex can connect from now on.")).toBeVisible({ timeout: 25_000 });
+  await question.getByRole("button", { name: "Stop here" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Stopped before a step that changes who can use which servers.");
+  await dialog.getByRole("button", { name: "Trust this key and install", exact: true }).click();
+  await expect(question.getByRole("button", { name: "Go on" })).toBeDisabled();
+  await question.getByRole("checkbox", { name: "Yes, change who can use these servers" }).check();
+  await question.getByRole("button", { name: "Go on" }).click();
+  await expect(dialog.getByRole("heading", { level: 2, name: "XrayKeeper is installed" })).toBeVisible({ timeout: 25_000 });
+});
+
 test("a visitor adds a list of people after its mistakes are corrected", async ({ page }) => {
   await page.goto("/");
   await go(page, "Users");

@@ -161,6 +161,7 @@ async function turnOnXhttp(page: Page, name = "XHTTP + REALITY", url = "/") {
   return dialog;
 }
 
+const withHysteria = (items: Server[]) => items.map((item) => installed({ ...item, profiles: [REALITY, "hysteria2"] }));
 const pooled = (items: Server[]): Server[] => [...items, {
   ...items[0], id: "entry", name: "Entry fixture", role: "proxy", profiles: [REALITY], primaryProfile: REALITY,
   backends: items.map((item) => ({ serverId: item.id, enabled: true, priority: 1 })),
@@ -473,7 +474,7 @@ test("new keys that wait are applied or taken back", async ({ page }) => {
 
 test("a server of a pool gets its new port by itself", async ({ page }) => {
   // Applying the pool leaves new ports waiting, so Desk would say "done" too early.
-  const sent = await answers(page, { deploy: [{}] }, pooled);
+  const sent = await answers(page, { "server.profile.port": [{}], deploy: [{}] }, (items) => pooled(withHysteria(items)));
   const dialog = await openServer(page);
   await dialog.getByRole("button", { name: "Change port: Hysteria2" }).click();
   await dialog.getByLabel("New port").fill("23517");
@@ -499,7 +500,7 @@ test("keys that the server has already are not called taken back", async ({ page
 });
 
 test("new keys that wait are named before another change", async ({ page }) => {
-  await answers(page, {}, (items) => items.map((item) => ({ ...item, deploy: "pending", waitsFor: ["keys"] })));
+  await answers(page, { "server.profile.port": [{}] }, (items) => withHysteria(items).map((item) => ({ ...item, deploy: "pending", waitsFor: ["keys"] })));
   const dialog = await openServer(page);
   await dialog.getByRole("button", { name: "Change port: Hysteria2" }).click();
   await expect(dialog.getByText("New keys wait for this server", { exact: false })).toBeVisible();

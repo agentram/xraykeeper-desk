@@ -115,7 +115,7 @@ function options(server: Server): ProfileOption[] {
   });
 }
 const vpn = (id: string, name: string, country: string, profiles: string[], extra: Partial<Server> = {}): Server => ({
-  id, name, country, role: "vpn", enabled: true, primaryProfile: profiles[0], profiles, xrayVersion: "26.6.27",
+  id, name, country, role: "vpn", enabled: true, primaryProfile: profiles[0], profiles, xrayVersion: "26.12.22",
   runtime: "not_checked", hasDomain: true, delivery: false, subscription: "published", deploy: "current", deployed: deployed(profiles), ...extra,
 });
 
@@ -249,7 +249,7 @@ function routes(serverId: string, username: string): Route[] {
       return {
         target, state: "passed", nextAt: iso(Date.now() + 9 * 60_000),
         sample: {
-          id: row * 10 + index + 1, jobId: "demo", target, source: "desk", engineVersion: "26.6.27", revision: "demo",
+          id: row * 10 + index + 1, jobId: "demo", target, source: "desk", engineVersion: "26.12.22", revision: "demo",
           outcome: "passed", statusCode: 204, durationMs: 182 + row * 31 + index * 24, ttfbMs: 96 + row * 18 + index * 9,
           bytes: 0, measuredAt: iso(Date.now() - 42_000 - row * 7000), sessionId: "demo", fresh: true,
           freshForSeconds: 900, unverified: [],
@@ -722,7 +722,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
       if (server) delete found[server.name];
       return { text: `${server?.name}: 3 images removed, 4.1 GB freed` };
     case "server.logs":
-      return { text: "xraykeeper-xray   started, 26.6.27\nxraykeeper-agent  collecting usage every 60s\nxraykeeper-agent  8 users in sync" };
+      return { text: "xraykeeper-xray   started, 26.12.22\nxraykeeper-agent  collecting usage every 60s\nxraykeeper-agent  8 users in sync" };
     default:
       return { text: `Demo: "${plan.title}" finished. The app shows the real output here.` };
   }
@@ -755,7 +755,7 @@ function monitors(): { servers: MonitorRow[] } {
 
 const logSamples: [number, string, string, boolean?][] = [
   [2900, "xraykeeper-agent", 'level=info msg="collected statistics" users=8'],
-  [2400, "xray", "[Warning] core: Xray 26.6.27 started"],
+  [2400, "xray", "[Warning] core: Xray 26.12.22 started"],
   [1700, "haproxy", "[NOTICE] (1): Loading success."],
   [1300, "xray", "[Info] proxy/vless/inbound: received request for tcp:[address hidden]:443"],
   [900, "xraykeeper-agent", 'level=error msg="could not read the statistics, trying again" attempt=1', true],
@@ -794,7 +794,7 @@ function makeCopy(input: { settings: CopyStatus["settings"]; password: string; r
 }
 
 const observer = () => ({
-  running: true, owner: "desk", sessionId: "demo", policies: [], tools: [{ engine: "xray", version: "26.6.27", configured: true }],
+  running: true, owner: "desk", sessionId: "demo", policies: [], tools: [{ engine: "xray", version: "26.12.22", configured: true }],
   jobs: [], latest: [], history: [], retainedSamples: 0, historyLimit: 5000,
 });
 

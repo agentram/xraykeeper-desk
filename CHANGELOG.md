@@ -2,7 +2,8 @@
 
 ## 0.19.0
 
-Embeds Core 2.6.0.
+Embeds Core 2.6.0 (`XRAYKEEPER_CORE_COMMIT` e475b69). Update Desk and the command line on every computer: a server that
+2.6.0 deployed refuses changes from an older version.
 
 - **A new link for a person.** When a link got into other hands or a phone is lost, **Give a new link** stops the old
   one on every server; the limit, the end date and the traffic stay. Desk asks whether the address of the subscription

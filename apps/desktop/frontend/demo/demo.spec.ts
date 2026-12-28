@@ -290,3 +290,26 @@ test("a thousand people: a part of the list is drawn, and all can be selected", 
   await dialog.getByRole("textbox", { name: "how many people" }).fill("1000");
   await expect(apply).toBeEnabled();
 });
+
+test("a server says how its messages get out, and what Desk does not do is a command to copy", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Problems found by the servers" });
+  await expect(panel.getByText(/^frankfurt sends no messages until/)).toBeVisible();
+  await expect(panel.getByText("xraykeeper monitor on amsterdam", { exact: true })).toBeVisible();
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, "messages-overview");
+
+  await go(page, "Servers");
+  const block = page.getByRole("dialog").getByRole("region", { name: "Messages in Telegram" });
+  for (const [server, state, picture] of [
+    ["helsinki", "Messages go to Telegram with @my_vpn_bot.", "works"],
+    ["frankfurt", "No messages until", "muted"],
+    ["amsterdam", "has the older monitoring", "old"],
+  ]) {
+    await page.getByRole("button", { name: server, exact: false }).first().click();
+    await expect(block.getByText(state, { exact: false })).toBeVisible();
+    await block.scrollIntoViewIfNeeded();
+    await shot(page, `messages-${picture}`);
+    await page.keyboard.press("Escape");
+  }
+});

@@ -579,7 +579,7 @@ export function ActionDialog({
     "date",
   ];
   const showField = (field: Field) =>
-    !field.advanced || ["server", "username", "group"].includes(field.name);
+    !field.advanced || ["server", "username", "group"].includes(field.name) || action.id === "monitor.mute";
   const offered = offeredFields(action, groups.length > 0);
   const basic = offered
     .filter(showField)

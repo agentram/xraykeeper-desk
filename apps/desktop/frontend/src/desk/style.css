@@ -2237,6 +2237,9 @@ progress[data-level="warn"] {
   flex: 1;
   overflow-wrap: anywhere;
 }
+.desk-monitoring-actions select {
+  width: auto;
+}
 .desk-monitoring-note {
   margin: 8px 0 0;
   color: var(--secondary);

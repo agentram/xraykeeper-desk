@@ -426,6 +426,43 @@
   "arguments": []
  },
  {
+  "id": "monitor.mute",
+  "title": "Keep messages back",
+  "area": "servers",
+  "description": "Keep the messages of servers back for a time",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "end",
+    "label": "End the silence now",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "for",
+    "label": "How long, for example 30m, 2h or 3d; 7 days at most",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "monitor.off",
   "title": "Turn off monitoring",
   "area": "servers",
@@ -482,6 +519,25 @@
    }
   ],
   "arguments": []
+ },
+ {
+  "id": "monitor.test",
+  "title": "Send a test message",
+  "area": "servers",
+  "description": "Send a test message from servers",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
  },
  {
   "id": "observe.diagnose",

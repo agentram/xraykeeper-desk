@@ -18,6 +18,7 @@ declare const __CORE_VERSION__: string;
 const catalog = catalogData as Action[];
 const NEW_XRAY = "26.12.22";
 const GB = 1024 ** 3;
+const HOUR = 60 * 60 * 1000;
 const DAY = 86_400_000;
 /** Every profile of Core; the page has its own texts for them. */
 const profiles = (enabled: string[]): CoreProfile[] => {
@@ -660,6 +661,13 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "monitor.off":
       if (server) watching[server.name] = action === "monitor.on";
       return { text: `${server?.name}: the monitoring is ${action === "monitor.on" ? "on" : "removed"}` };
+    case "monitor.test":
+      return { text: `${server?.name}: the test message was sent` };
+    case "monitor.mute": {
+      const hours = values.for ? parseInt(values.for, 10) * (values.for.endsWith("d") ? 24 : 1) : 0;
+      if (server) silenced[server.name] = hours ? iso(Date.now() + hours * HOUR) : "";
+      return { text: `${server?.name}: ${hours ? "no messages for a while" : "messages come again"}` };
+    }
     case "server.free-space":
       if (server) delete found[server.name];
       return { text: `${server?.name}: 3 images removed, 4.1 GB freed` };
@@ -676,10 +684,21 @@ const found: Record<string, MonitorRow["problems"]> = {
   helsinki: [{ check: "disk", level: "warning", text: "disk almost full, 12% free on /", started: iso(Date.now() - 0.4 * DAY), next: "xraykeeper server free-space helsinki" }],
 };
 
+// Frankfurt is silent for a while, and Amsterdam still has the older monitoring.
+const silenced: Record<string, string> = { frankfurt: iso(Date.now() + 8 * HOUR) };
+
+function messagesOf(name: string): MonitorRow["messages"] {
+  if (silenced[name]) return { state: "muted", bot: "my_vpn_bot", muted_until: silenced[name] };
+  // A monitoring that was turned on a moment ago has no bot.
+  return name === "helsinki" || name === "frankfurt" ? { state: "works", bot: "my_vpn_bot", last_sent: iso(Date.now() - 3 * HOUR) } : { state: "off" };
+}
+
 function monitors(): { servers: MonitorRow[] } {
   return {
     servers: servers.filter((row) => row.enabled && row.deploy !== "never").map((row) => ({
       server: row.name, state: watching[row.name] ? "works" : "off", problems: (watching[row.name] && found[row.name]) || [],
+      ...(watching[row.name] && { messages: messagesOf(row.name), remote: row.name === "helsinki" }),
+      old_monitoring: row.name === "amsterdam",
     })),
   };
 }

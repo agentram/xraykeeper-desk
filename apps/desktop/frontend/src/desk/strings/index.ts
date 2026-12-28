@@ -17,3 +17,6 @@ export * from "./codes.ts";
 export * from "./serverTasks.ts";
 export * from "./people.ts";
 export * from "./release.ts";
+export * from "./newLink.ts";
+export * from "./logs.ts";
+export * from "./problems.ts";

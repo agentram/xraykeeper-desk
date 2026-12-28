@@ -6,8 +6,8 @@ export function commandHelp(action: Pick<Action, "id">): string {
   return `xraykeeper ${action.id.replaceAll(".", " ")} --help`;
 }
 
-const safePreviewFields = new Set(["server", "proxy", "backend", "from-server", "to-server", "version", "profile", "engine", "service", "json", "include-logs", "tail", "expect-status", "timeout", "max-bytes"]);
-function shellValue(value: string) {
+const safePreviewFields = new Set(["server", "proxy", "backend", "from-server", "to-server", "version", "profile", "engine", "service", "json", "include-logs", "tail", "expect-status", "timeout", "max-bytes", "for", "end"]);
+export function shellValue(value: string) {
   if (!value) return "''";
   return /^[A-Za-z0-9_.:/-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\"'\"'") + "'";
 }

@@ -8,7 +8,8 @@ import { OperationNotes } from "./OperationNotes";
 import { AccessPreview } from "./AccessPreview";
 import { offeredFields } from "./actions";
 import { accessNotes, askNoServer, nameList, switchedOff, turnsOn } from "./peopleModel";
-import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy } from "./strings";
+import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy, problemsCopy } from "./strings";
+import { silenceTimes } from "./problemsModel";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
 import type { Group, Server, User } from "../api";
@@ -17,6 +18,8 @@ import type { Action, Job, Plan, Result, Field } from "./api";
 import type { Language } from "./strings";
 import { requestKey } from "./model";
 import { Invitation } from "./Invitation";
+import { AddressNotSaved } from "./AddressNotSaved";
+import { SharedAccess } from "./SharedAccess";
 import { activeOperation, commandHelp, commandPreview, deployCommand, diagnosticCode, maintenanceStages, requiresSeparateDeploy } from "./operator";
 import { OperationOutput, OperationProgress, progressStepLabel } from "./OperationStatus";
 import { elapsed, stepActiveStates, stepSince } from "./operationLog";
@@ -96,7 +99,8 @@ export function ActionDialog({
   const [accepted, setAccepted] = useState(false);
   // The end date turns access on again.
   const [acceptedOn, setAcceptedOn] = useState(false);
-  const [copied, setCopied] = useState(false);
+  /** The person has the present address of a subscription that the workspace does not know. */
+  const [asksAddress, setAsksAddress] = useState(false);
   const [compared, setCompared] = useState(selection.compared === true);
   // The host knows better than the page that subscriptions wait.
   const [hostAsks, setHostAsks] = useState(false);
@@ -236,12 +240,12 @@ export function ActionDialog({
       };
     });
   }
-  async function review(event?: React.FormEvent) {
+  async function review(event?: React.FormEvent, chosen = values) {
     event?.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const input = { ...values };
+      const input = { ...chosen };
       if (action.id === "server.cleanup") input.confirm = "CLEANUP";
       const request = { action: action.id, values: input, arguments: args };
       const created = (await askNoServer(request, async (one) => ({ plan: await desk.plan(one) }))).plan!;
@@ -320,6 +324,21 @@ export function ActionDialog({
             return next;
           });
     const label = fieldName(field.name, language);
+    // The block of the server chose either how long or the end of a silence.
+    if (action.id === "monitor.mute" && argumentIndex === undefined) {
+      if (field.name === "end" || values.end === "true") return null;
+      const p = problemsCopy(language);
+      const times = [p.silence1h, p.silence8h, p.silence24h, p.silence3d, p.silence7d];
+      return (
+        <label key={field.name}>
+          {label}
+          <select required value={value} onChange={(event) => change(event.target.value)}>
+            <option value="">{t.choose}</option>
+            {silenceTimes.map((time, index) => <option key={time} value={time}>{times[index]}</option>)}
+          </select>
+        </label>
+      );
+    }
     if (["quota-bytes", "monthly-bytes"].includes(field.name))
       return (
         <label key={field.name}>
@@ -560,7 +579,7 @@ export function ActionDialog({
     "date",
   ];
   const showField = (field: Field) =>
-    !field.advanced || ["server", "username", "group"].includes(field.name);
+    !field.advanced || ["server", "username", "group"].includes(field.name) || action.id === "monitor.mute";
   const offered = offeredFields(action, groups.length > 0);
   const basic = offered
     .filter(showField)
@@ -578,33 +597,11 @@ export function ActionDialog({
   useEffect(() => {
     if (delivered) outcome.current?.scrollIntoView({ block: "start" });
   }, [delivered]);
+  const addressUnknown = action.id === "user.subscription.issue" && diagnosticCode(error) === "LINK_NOT_SAVED";
   const share = (
     <>
-      {result?.qrData && (
-        <img className="desk-qr" src={result.qrData} alt={t.qr} />
-      )}
-      {result?.content && (
-        <>
-          <p>{t.sensitive}</p>
-          <textarea
-            readOnly
-            value={result.content}
-            aria-label={t.share}
-          />
-          <button
-            className="button"
-            onClick={() => {
-              navigator.clipboard
-                .writeText(result.content!)
-                .then(() => setCopied(true))
-                .catch(() => {});
-            }}
-          >
-            {copied ? t.copied : t.copy}
-          </button>
-          <Invitation content={result.content} language={language} />
-        </>
-      )}
+      <SharedAccess result={result} language={language} />
+      {result?.content && <Invitation content={result.content} language={language} />}
     </>
   );
   return (
@@ -674,7 +671,17 @@ export function ActionDialog({
           </details>
         )}
       </section>
-      {!succeeded && error !== null && (
+      {!jobId && addressUnknown && (
+        <AddressNotSaved language={language} onChoose={(way) => {
+          const { "present-address": _, "new-address": __, ...rest } = values;
+          const next = { ...rest, format: way === "code" ? "code" : "link", ...(way === "new" && { "new-address": "true" }) };
+          setError(null);
+          setValues(next);
+          setAsksAddress(way === "present");
+          if (way !== "present") void review(undefined, next);
+        }} />
+      )}
+      {!succeeded && error !== null && !(addressUnknown && !jobId) && (
         <div className="desk-alert danger" role="alert">
           <p>{errorMessage(error, language)}</p>
           {diagnosticCode(error) && (
@@ -694,6 +701,12 @@ export function ActionDialog({
             {action.id === "user.subscription.create" && <p>{t.subscriptionPrerequisite}</p>}
             {action.arguments.map((field, index) => input(field, index))}
             {basic.map((field) => input(field))}
+            {asksAddress && (
+              <label>
+                {fieldName("present-address", language)}
+                <input type="url" required autoComplete="off" placeholder="https://" value={values["present-address"] ?? ""} onChange={(event) => set("present-address", event.target.value.trim())} />
+              </label>
+            )}
             {advanced.length > 0 && (
               <details>
                 <summary>{t.advanced}</summary>

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Group, Server, User } from "../api";
 import type { Snapshot } from "./api";
 import type { Language } from "./strings";
-import { fill, messages, peopleCopy, peopleCount, serverCount, usersCopy } from "./strings";
+import { fill, messages, newLinkCopy, peopleCopy, peopleCount, serverCount, usersCopy } from "./strings";
 import { accessState, bytes, closestQuota, connectedState, liveRows, timestamp } from "./model";
 import { daysLeft, filterUsers, lastDay, userFilters } from "./usersModel";
 import type { UserFilter } from "./usersModel";
 import type { ManyKind } from "./peopleModel";
+import { manyNetworks } from "./newLinkModel";
 import { Signal, Empty } from "./primitives";
 
 /** Rows that are drawn at first, and with each step further down. */
@@ -173,6 +174,7 @@ export function Users({
           </thead>
           <tbody>
             {rows.slice(0, shown).map((user) => {
+              const networks = manyNetworks(snapshot, user.username);
               const live = liveRows(snapshot, user.username);
               const state = accessState(user, live, snapshot.running, snapshot.enabled);
               const online = connectedState(live, snapshot.running);
@@ -203,6 +205,7 @@ export function Users({
                       <strong>{user.username}</strong>
                     </button>
                     <small>{[serverCount(user.configuredNodes, language), user.groups?.join(", ")].filter(Boolean).join(" · ")}</small>
+                    {networks && <small className="desk-many-networks" title={fill(newLinkCopy(language).networksHint, { count: networks })}>{fill(newLinkCopy(language).networks, { count: networks })}</small>}
                   </td>
                   <td>
                     <Signal text={t[state.key]} tone={state.tone} />

@@ -47,6 +47,54 @@ test("everybody in the list is deleted after one preview", async ({ page }) => {
   await expect(page.getByRole("region", { name: /^Selected/ })).toHaveCount(0);
 });
 
+test("a person gets a new link, and Desk says where the old one still works", async ({ page }) => {
+  test.setTimeout(150_000);
+  await openUsers(page);
+  await page.getByRole("button", { name: "Add a list" }).click();
+  const list = page.getByRole("dialog", { name: "Add people from a list" });
+  await list.getByRole("textbox", { name: "List of people" }).fill("nora");
+  await list.getByRole("button", { name: "Check the list" }).click();
+  await apply(list, /^Added: 1 person\./);
+  await expect(row(page, "nora")).toBeVisible();
+  await page.request.post("/fixture/down?on=true");
+  const dialog = page.getByRole("dialog", { name: "New link for nora" });
+  const open = async () => {
+    await page.getByRole("button", { name: "nora", exact: true }).click();
+    const detail = page.getByRole("dialog");
+    await detail.getByRole("button", { name: /^More actions/ }).click();
+    await detail.getByRole("button", { name: "Share access", exact: true }).last().click();
+    await detail.getByRole("button", { name: "Give a new link" }).click();
+  };
+  try {
+    await open();
+    // Without a subscription there is no address to ask about.
+    await expect(dialog.getByRole("button", { name: "Make the new link" })).toBeEnabled({ timeout: 20_000 });
+    await expect(dialog.getByRole("radio")).toHaveCount(0);
+    await dialog.getByLabel("Language of the text for the person").selectOption("ru");
+    await dialog.getByRole("button", { name: "Make the new link" }).click();
+    await expect(dialog.getByText("The old link still works on Backup fixture.", { exact: false })).toBeVisible({ timeout: 90_000 });
+    await expect(dialog.locator(".desk-person-text")).toContainText(/[а-я].*vless:\/\//s);
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await shot(page, "new-link-partial");
+    await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+  } finally {
+    await page.request.post("/fixture/down?on=false");
+  }
+  await open();
+  await expect(dialog.getByText("An earlier new link is not finished on Backup fixture.", { exact: false })).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Finish it" }).click();
+  await expect(dialog.getByText("The new link is ready. Send it to the person.")).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByText("The old link still works", { exact: false })).toHaveCount(0);
+  await dialog.locator("footer").getByRole("button", { name: "Close", exact: true }).click();
+
+  // The next journeys start without people.
+  await page.getByRole("checkbox", { name: "Select nora", exact: false }).check();
+  await page.getByRole("region", { name: "Selected: 1 person" }).getByRole("button", { name: "Delete", exact: true }).click();
+  const remove = page.getByRole("dialog", { name: "Delete 1 person" });
+  await remove.getByRole("textbox", { name: "how many people" }).fill("1");
+  await apply(remove);
+});
+
 test("every mistake of a list is shown with its line, and nobody is added before it is correct", async ({ page }) => {
   await openUsers(page);
   await page.getByRole("button", { name: "Add a list" }).click();

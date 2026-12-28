@@ -3,6 +3,7 @@ import { uiCopy } from "./ui.ts";
 import { operatorCopy } from "./operator.ts";
 import { actionLabels } from "./actions.ts";
 import { peopleCopy } from "./people.ts";
+import { newLinkCopy } from "./newLink.ts";
 export type Language = "en" | "ru" | "zh";
 const en = {
   missingAssignments:
@@ -150,7 +151,8 @@ const en = {
   update: "Update server",
   install: "Install XrayKeeper",
   restart: "Restart services",
-  logs: "View logs",
+  logs: "Logs",
+  viewLogs: "View logs",
   backup: "Create backup",
   restore: "Restore backup",
   doctor: "Find a problem",
@@ -354,7 +356,8 @@ const ru: Messages = {
   update: "Обновить сервер",
   install: "Установить XrayKeeper",
   restart: "Перезапустить службы",
-  logs: "Посмотреть логи",
+  logs: "Логи",
+  viewLogs: "Посмотреть логи",
   backup: "Создать резервную копию",
   restore: "Восстановить копию",
   doctor: "Найти проблему",
@@ -550,7 +553,8 @@ const zh: Messages = {
   update: "更新服务器",
   install: "安装 XrayKeeper",
   restart: "重启服务",
-  logs: "查看日志",
+  logs: "日志",
+  viewLogs: "查看日志",
   backup: "创建备份",
   restore: "恢复备份",
   doctor: "排查问题",
@@ -736,8 +740,11 @@ export function fieldName(name: string, language: Language): string {
     "monthly-gb": t.limit,
     "monthly-bytes": t.limit,
     "base-url": t.deliveryAddress,
+    "present-address": newLinkCopy(language).presentAddress,
+    "new-address": newLinkCopy(language).newAddress,
     "confirm-traffic": t.trafficConsent,
     engine: t.tool,
+    for: { en: "How long", ru: "На сколько", zh: "时长" }[language],
   };
   return names[name] ?? name.replaceAll("-", " ");
 }
@@ -765,7 +772,7 @@ export function actionName(
     deploy: operatorCopy(language).reviewServer,
     "server.set-xray-version": operatorCopy(language).setXray,
     restart: t.restart,
-    "server.logs": t.logs,
+    "server.logs": t.viewLogs,
     doctor: operatorCopy(language).runDoctor,
     "server.backup": t.backup,
     "server.restore": t.restore,

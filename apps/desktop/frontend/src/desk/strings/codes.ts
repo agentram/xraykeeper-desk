@@ -257,6 +257,51 @@ export const codeTexts: Record<string, Record<Language, string>> = {
     ru: "Desk не смог сохранить этот выбор. Проверьте, что на диске есть место.",
     zh: "Desk 无法保存此选择。请检查磁盘空间。",
   },
+  ADDRESS_CHOICE_REQUIRED: {
+    en: "Choose first whether the address of the subscription stays.",
+    ru: "Сначала выберите, останется ли адрес подписки.",
+    zh: "请先选择是否保留订阅地址。",
+  },
+  CONFIRM_REQUIRED: {
+    en: "Nothing was changed, because the change was not confirmed.",
+    ru: "Ничего не изменено: изменение не подтвердили.",
+    zh: "未做任何更改，因为更改未经确认。",
+  },
+  LINK_NOT_SAVED: {
+    en: "Desk does not know the present address of this subscription. Give a one-time code, enter the address that the person has, or make a new one.",
+    ru: "Desk не знает нынешний адрес этой подписки. Выдайте одноразовый код, введите адрес, который есть у человека, или сделайте новый.",
+    zh: "Desk 不知道此订阅的当前地址。请发放一次性代码、输入用户现有的地址，或生成新地址。",
+  },
+  MONITOR_OLD_STACK: {
+    en: "This server has the older monitoring with Prometheus and Grafana. Both together are too much for a small server, so nothing was changed.",
+    ru: "На этом сервере стоит прежний мониторинг с Prometheus и Grafana. Вместе они слишком тяжелы для небольшого сервера, поэтому ничего не изменено.",
+    zh: "此服务器使用带 Prometheus 和 Grafana 的旧监控。两者同时运行对小型服务器负担过重，因此未做任何更改。",
+  },
+  MONITOR_NO_SYSTEMD: {
+    en: "This server does not use systemd, which the monitoring needs. Nothing was changed, and the VPN works without it.",
+    ru: "На этом сервере нет systemd, а мониторингу он нужен. Ничего не изменено, VPN работает и без мониторинга.",
+    zh: "此服务器未使用监控所需的 systemd。未做任何更改，VPN 无需监控也能工作。",
+  },
+  MONITOR_NOT_DEPLOYED: {
+    en: "XrayKeeper is not installed on this server yet. Install it first, then turn on the monitoring.",
+    ru: "На этом сервере ещё нет XrayKeeper. Сначала установите его, потом включите мониторинг.",
+    zh: "此服务器尚未安装 XrayKeeper。请先安装，然后再开启监控。",
+  },
+  MONITOR_NO_BOT: {
+    en: "Another computer set up the Telegram messages of this server, and this one does not know the bot. Nothing was changed, so the messages go on. Make this change on that computer, or in the terminal with the token of the bot.",
+    ru: "Сообщения в Telegram для этого сервера настроил другой компьютер, а этот не знает бота. Ничего не изменено, сообщения приходят как раньше. Сделайте это на том компьютере или в терминале с токеном бота.",
+    zh: "此服务器的 Telegram 消息由另一台电脑设置，本机不知道该机器人。未做任何更改，消息会继续发送。请在那台电脑上操作，或在终端中使用机器人令牌操作。",
+  },
+  MONITOR_OFF: {
+    en: "The monitoring of this server was not turned on from this computer. Nothing was changed. Do this on the computer that turned it on.",
+    ru: "Мониторинг этого сервера включали не с этого компьютера. Ничего не изменено. Сделайте это на том компьютере, с которого его включили.",
+    zh: "此服务器的监控不是从本机开启的。未做任何更改。请在开启它的电脑上操作。",
+  },
+  MONITOR_ON: {
+    en: "This server has the small monitoring already. Turn it off first if you want Prometheus and Grafana instead.",
+    ru: "На этом сервере уже есть простой мониторинг. Если вместо него нужны Prometheus и Grafana, сначала выключите его.",
+    zh: "此服务器已有轻量监控。如果想改用 Prometheus 和 Grafana，请先关闭它。",
+  },
   BROWSER_UNAVAILABLE: {
     en: "The browser did not open. Open the project's releases on GitHub yourself.",
     ru: "Браузер не открылся. Откройте страницу релизов проекта на GitHub сами.",

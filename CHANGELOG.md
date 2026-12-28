@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.19.0
+
+Embeds Core 2.6.0 (`XRAYKEEPER_CORE_COMMIT` e475b69). Update Desk and the command line on every computer: a server that
+2.6.0 deployed refuses changes from an older version.
+
+- **A new link for a person.** When a link got into other hands or a phone is lost, **Give a new link** stops the old
+  one on every server; the limit, the end date and the traffic stay. Desk asks whether the address of the subscription
+  changes too, says how many phones that touches, and shows the text to send and the QR code (#25).
+- **People with more than 10 networks in a day are marked** in the list, with the advice to give a new link when in
+  doubt (#25).
+- **Issue subscription access** shows the present address again instead of making another one. For a subscription from
+  an older version Desk explains why it does not know the address and offers three ways (#25).
+- **Problems on the overview.** Servers with the small monitoring of Core 2.6 say what is wrong, since when and what
+  helps, each with a button. A server without it has one line with **Turn on monitoring** (#25).
+- **A notification of the system** when a server finds a new problem while Desk is open: one for each problem. The
+  system asks once for the permission (#25).
+- **Logs of all servers** in one list, on a page of their own: only errors, one service, a time, and a button that
+  copies the lines. A server that does not answer is named with the reason (#25).
+- **Messages in Telegram** on the page of a server: whether they get out, a test message and a silence for up to 7
+  days. The overview names a server whose messages do not get out or that is silent (#25).
+- **The security profile `strict`** in the settings of a server blocks torrents that hide themselves, and most of Tor.
+- What stays in the terminal, such as connecting a bot, buttons in the chat or the replacement of the older
+  monitoring, is shown as a command to copy (#25).
+
 ## 0.18.1
 
 - Embeds Core 2.5.0 (`XRAYKEEPER_CORE_COMMIT` 3c408b1). Update Desk and the command line on every computer: a server that 2.5.0 deployed refuses changes from an older version. The check of a server also says which protection it lacks.

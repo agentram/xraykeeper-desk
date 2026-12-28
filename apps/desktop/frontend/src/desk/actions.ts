@@ -13,6 +13,8 @@ export const actionGroups = [
 ] as const;
 export type ActionGroup = (typeof actionGroups)[number];
 export function actionGroup(action: Action): ActionGroup {
+  // It ends the old link, but people look for it where links are.
+  if (action.id === "user.new-link") return "delivery";
   if (action.destructive) return "danger";
   const id = action.id;
   if (id.startsWith("server.backend.") || id === "server.ha-apply") return "ha";
@@ -22,6 +24,7 @@ export function actionGroup(action: Action): ActionGroup {
     return "connections";
   if (
     id.startsWith("server.monitor.") ||
+    id.startsWith("monitor.") ||
     id.startsWith("observe.policy.") ||
     id === "observe.run"
   )
@@ -34,6 +37,7 @@ export function actionGroup(action: Action): ActionGroup {
       "user.probe",
       "user.diagnose",
       "server.logs",
+      "logs",
       "server.test",
       "server.status",
     ].includes(id)
@@ -60,10 +64,10 @@ export function actionGroup(action: Action): ActionGroup {
 }
 /**
  * The fields that a form shows. Desk asks about people without a server itself, with their names, and never
- * offers to overrule a newer version. Without groups there is no group to choose.
+ * offers to overrule a newer version. The address of a subscription is asked for only when Core does not know it. Without groups there is no group to choose.
  */
 export function offeredFields(action: Action, hasGroups: boolean) {
-  return action.fields.filter(({ name }) => !["allow-no-server", "allow-older-version"].includes(name) && (name !== "group" || hasGroups));
+  return action.fields.filter(({ name }) => !["allow-no-server", "allow-older-version", "present-address", "new-address"].includes(name) && (name !== "group" || hasGroups));
 }
 export function contextualActions(
   catalog: Action[],
@@ -100,7 +104,7 @@ export function contextualActions(
     if (server) {
       if (
         action.area !== "servers" ||
-        ["server.add", "server.list", "server.inspect", "server.set-settings"].includes(action.id)
+        ["server.add", "server.list", "server.inspect", "server.set-settings", "logs", "monitor.status"].includes(action.id)
       )
         return false;
       if (actionGroup(action) === "ha" && server.role !== "proxy") return false;

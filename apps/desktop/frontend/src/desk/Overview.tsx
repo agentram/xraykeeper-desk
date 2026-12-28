@@ -40,6 +40,7 @@ export function Overview({
   notices,
   onRestore,
   monitor,
+  problems,
   quickActions,
   canChoose,
   onChoose,
@@ -56,6 +57,8 @@ export function Overview({
   /** Offered while there are no servers and no users. */
   onRestore?: () => void;
   monitor: ReactNode;
+  /** What the servers themselves found. */
+  problems: ReactNode;
   quickActions: ReactNode;
   canChoose: (id: string) => boolean;
   onChoose: (id: string, values: Record<string, string>, args?: string[]) => void;
@@ -119,6 +122,7 @@ export function Overview({
         </dl>
         <div className="desk-verdict-monitor">{monitor}</div>
       </section>
+      {problems}
       <div className="desk-overview-grid">
         <div className="desk-overview-stack">
           <section className="panel desk-setup" aria-labelledby="desk-setup-title">

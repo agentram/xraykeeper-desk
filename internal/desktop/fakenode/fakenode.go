@@ -14,6 +14,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -35,6 +36,7 @@ import (
 
 	"xraykeeper/internal/deploy"
 	"xraykeeper/internal/model"
+	"xraykeeper/internal/monitor"
 	"xraykeeper/internal/store/local"
 	"xraykeeper/internal/subscription"
 )
@@ -64,6 +66,13 @@ type node struct {
 	// Usage is today's report per transport profile; without connections when diagnostics are off.
 	Usage       []model.ProfileUsage `json:"usage"`
 	Connections bool                 `json:"connections"`
+	// Monitored says that the small monitoring is installed, and Problems what it has found.
+	Monitored bool              `json:"monitored"`
+	Problems  []monitor.Problem `json:"problems"`
+	// Bot says that it sends messages with a bot of another computer.
+	Bot bool `json:"bot"`
+	// Muted is the end of a silence of the messages.
+	Muted time.Time `json:"muted"`
 }
 
 // Run answers as a fake ssh or scp when this process was started as one. TestMain calls it
@@ -105,6 +114,7 @@ func Install(t testing.TB) *Nodes {
 	}
 	t.Setenv("XRAYKEEPER_AGENT_BINARY", program)
 	t.Setenv("XRAYKEEPER_TELEGRAM_BOT_BINARY", program)
+	t.Setenv("XRAYKEEPER_MONITOR_BINARY", program)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return &Nodes{state: state}
 }
@@ -306,6 +316,93 @@ func (n *Nodes) SetDown(host string, down bool) error {
 	return os.Remove(file)
 }
 
+// SetProblems makes the node look as if another computer had turned its monitoring on, with a Telegram bot
+// that no workspace knows and with these open problems.
+func (n *Nodes) SetProblems(host string, problems ...monitor.Problem) error {
+	return monitoring(filepath.Join(n.state, host), true, true, problems...)
+}
+
+func monitoring(dir string, on, bot bool, problems ...monitor.Problem) error {
+	unlock, err := lock(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	state, err := load(dir)
+	if err != nil {
+		return err
+	}
+	state.Monitored, state.Bot, state.Problems = on, bot, problems
+	return save(dir, state)
+}
+
+var silence = regexp.MustCompile(`\+(\d+) seconds`)
+
+// mute starts a silence of the given seconds, and without them ends it.
+func mute(dir string, seconds []string) error {
+	unlock, err := lock(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	state, err := load(dir)
+	if err != nil {
+		return err
+	}
+	state.Muted = time.Time{}
+	if seconds != nil {
+		long, err := time.ParseDuration(seconds[1] + "s")
+		if err != nil {
+			return err
+		}
+		state.Muted = time.Now().UTC().Add(long)
+	}
+	return save(dir, state)
+}
+
+// monitorAnswer is what deploy.LookAtMonitorCommand prints; the service worked a moment ago.
+func monitorAnswer(dir string) (string, error) {
+	node, err := load(dir)
+	if err != nil {
+		return "", err
+	}
+	now := time.Now().UTC()
+	service, mark, state := "inactive", "", ""
+	if node.Monitored {
+		found := monitor.State{Saved: now, Problems: node.Problems}
+		if node.Bot {
+			found.Messages = &monitor.Delivery{MutedUntil: node.Muted}
+		}
+		raw, err := json.Marshal(found)
+		if err != nil {
+			return "", err
+		}
+		service, mark, state = "active", "fixture", base64.StdEncoding.EncodeToString(raw)
+	}
+	return fmt.Sprintf("SYSTEMD=1\nSERVICE=%[1]s\nTIMER=%[1]s\nREPAIR=%[1]s\nDEPLOYED=1\nINSTALLED=%[2]s\nOLD=\nNOW=%[3]d\nSTATE=%[4]s\nEND=1\n",
+		service, mark, now.Unix(), state), nil
+}
+
+var logService = regexp.MustCompile(`case "\$service" in ([a-z0-9|-]+)\) ;;`)
+
+// HostileLog is a part of a log line that a visitor of a server chose.
+const HostileLog = `<img src=x onerror="document.title='broken'">`
+
+// logs prints a few lines of two services, as deploy.ReadLogsScript does.
+func logs(command string) string {
+	wanted := logService.FindStringSubmatch(command)
+	var out strings.Builder
+	line := func(service string, ago time.Duration, text string) {
+		if wanted == nil || slices.Contains(strings.Split(wanted[1], "|"), service) {
+			fmt.Fprintf(&out, "%s %s %s\n", service, time.Now().UTC().Add(-ago).Format("2006-01-02T15:04:05.000000000Z"), text)
+		}
+	}
+	line("xray", 3*time.Minute, "[Info] core: Xray started")
+	line("xray", time.Minute, "[Error] rejected a request for "+HostileLog)
+	line("xraykeeper-agent", 2*time.Minute, `level=info msg="collected statistics"`)
+	return out.String()
+}
+
 // downFile exists while a node does not answer.
 const downFile = "down"
 
@@ -383,6 +480,31 @@ func run(tool string, args []string) int {
 	case strings.Contains(command, deploy.PresenceCommand()):
 		fmt.Println(deploy.PresencePresent)
 		return 0
+	case strings.Contains(command, `echo "INSTALLED=$(cat `):
+		// deploy.LookAtMonitorCommand, which the worker quotes once more for a time limit.
+		if out, err := monitorAnswer(filepath.Join(state, host)); err == nil {
+			fmt.Print(out)
+			return 0
+		}
+	case strings.Contains(command, "/usr/local/lib/xraykeeper-monitor/xraykeeper-monitor test"):
+		// deploy.TestMonitorCommand.
+		fmt.Println(`{"sent":true}`)
+		return 0
+	case strings.Contains(command, monitor.MuteFile) && (silence.MatchString(command) || strings.Contains(command, "rm -f "+monitor.MuteFile)):
+		// deploy.MuteMonitorCommand.
+		if mute(filepath.Join(state, host), silence.FindStringSubmatch(command)) == nil {
+			return 0
+		}
+	case strings.Contains(command, "/usr/local/lib/xraykeeper-monitor"):
+		// The script that installs the monitoring gets an archive on the input; the other one removes it.
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		pause(state)
+		if monitoring(filepath.Join(state, host), strings.Contains(command, "tar --no-same-owner"), false) == nil {
+			return 0
+		}
+	case strings.Contains(command, "docker logs --timestamps") && !strings.Contains(command, deploy.LogsNotSaved):
+		fmt.Print(logs(command))
+		return 0
 	case strings.Contains(command, " up -d --force-recreate"):
 		if _, err := os.Stat(filepath.Join(state, brokenFile)); err == nil {
 			fmt.Fprintln(os.Stderr, "fake node: the containers do not start")
@@ -408,6 +530,10 @@ func run(tool string, args []string) int {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		pause(state)
 		return 0
+	case strings.Contains(command, "CERT_END=1"):
+		// XrayKeeper did not get the certificate of this node.
+		fmt.Println("CERT_END=1")
+		return 0
 	case strings.Contains(command, "\nsnapshot /opt/xraykeeper-backups/"):
 		// The backup taken before a change.
 		pause(state)
@@ -429,12 +555,20 @@ func run(tool string, args []string) int {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		pause(state)
 		return 0
+	case strings.Contains(command, "/bundles\n") && strings.Contains(command, "token_hash"):
+		// Which subscription addresses this node delivers: it keeps none, so there is nothing to compare.
+		return 0
 	case strings.Contains(command, "/invites\n") && strings.Contains(command, "-name '*.claim'"):
 		// Nobody has used an invitation on this node.
 		return 0
 	case strings.Contains(command, "/notify\""):
 		// Telegram notifications are best effort.
 		return 0
+	case strings.Contains(command, "\nxraykeeper_post "):
+		if out, err := agentCalls(filepath.Join(state, host), strings.NewReader(postedCalls(command))); err == nil {
+			fmt.Print(out)
+			return 0
+		}
 	case strings.Contains(command, "| curl -sS -K -"):
 		if out, err := agentCalls(filepath.Join(state, host), os.Stdin); err == nil {
 			fmt.Print(out)
@@ -498,6 +632,19 @@ var (
 	agentPort  = regexp.MustCompile(`\$\{XRAYKEEPER_AGENT_PORT:-(\d+)\}`)
 	curlMethod = regexp.MustCompile(`-X ([A-Z]+)`)
 )
+
+var postedCall = regexp.MustCompile(`(?m)^xraykeeper_post (\S+) <<'JSON'\n(.*)\nJSON$`)
+
+// postedCalls turns the few calls that Core puts into one command, each with a here-document, into the
+// lines that agentCalls reads.
+func postedCalls(command string) string {
+	var lines strings.Builder
+	for _, call := range postedCall.FindAllStringSubmatch(command, -1) {
+		target := agentPort.ReplaceAllString(strings.Trim(call[1], `"'`), "$1")
+		fmt.Fprintf(&lines, "%s\t%s\n", target, strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(call[2]))
+	}
+	return lines.String()
+}
 
 // agentCalls answers the calls that come on the input, a path and an escaped JSON body in each line:
 // Core 2.4 changes many users that way.
@@ -624,6 +771,9 @@ func (n *node) answer(method string, target *url.URL, payload []byte) (string, i
 		}
 		n.Quotas = body.Users
 		return `{"ok":true}`, http.StatusOK, true
+	case "POST /quota/reset":
+		// Nobody is over a limit on this node.
+		return `{"ok":true}`, http.StatusOK, false
 	case "POST /runtime/user/add", "POST /runtime/user/remove":
 		var body struct {
 			Email string `json:"email"`

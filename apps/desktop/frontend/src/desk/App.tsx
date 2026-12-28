@@ -4,7 +4,7 @@ import type { Group, Server, User } from "../api";
 import { desk } from "./api";
 import type { Job } from "./api";
 import { ServerWizard } from "./ServerWizard";
-import { activityCopy, copiesCopy, fill, uiCopy, operatorCopy, actionName, errorMessage, messages, peopleCopy, releaseCopy, subscriptionsCopy, usersCopy } from "./strings";
+import { activityCopy, copiesCopy, fill, uiCopy, operatorCopy, actionName, errorMessage, messages, peopleCopy, logsCopy, releaseCopy, subscriptionsCopy, usersCopy } from "./strings";
 import { Subscriptions } from "./Subscriptions";
 import { shareMode } from "./subscriptionModel";
 import { actionValues, diagnosticCode } from "./operator";
@@ -25,6 +25,11 @@ import { Groups } from "./Groups";
 import { ManyUsers } from "./ManyUsers";
 import type { ManyKind } from "./peopleModel";
 import { ReleaseDialog, ReleaseSetting, useRelease } from "./ReleaseNote";
+import { Logs } from "./Logs";
+import type { LogFilter } from "./logsModel";
+import { NewLink } from "./NewLink";
+import { Problems } from "./Problems";
+import { useProblemNotices } from "./useProblemNotices";
 import { Overview } from "./Overview";
 import type { Notice } from "./Overview";
 import { shareDefaults } from "./usersModel";
@@ -46,6 +51,7 @@ import { useCopies } from "./useCopies";
 import { CommandPalette } from "./CommandPalette";
 import type { Screen } from "./CommandPalette";
 import { Icon } from "./Icons";
+import { Empty } from "./primitives";
 import { isPaletteShortcut, paletteShortcut } from "./palette";
 import type { Language } from "./strings";
 
@@ -62,16 +68,17 @@ const tasks: Record<string, "settings" | "takeOver" | "certificate" | "info" | "
   "subscription.set-info": "info",
 };
 const serverTasks = { settings: ServerSettings, takeOver: TakeOver, certificate: ServerCertificate };
-/** Both actions of a pair open the same dialog, so a search lists one of them. */
-const sameDialog = ["server.set-settings", "subscription.info"];
+/** Both actions of a pair open the same dialog, so a search lists one of them. The logs are a page of their own. */
+const sameDialog = ["server.set-settings", "subscription.info", "logs"];
 
 /** Changes of several people and of groups. */
 type PeopleTask =
   | { kind: "many"; many: ManyKind; names: ReadonlySet<string> }
   | { kind: "add" }
+  | { kind: "link"; username: string }
   | { kind: "group"; change: GroupKind; group?: Group; people?: string[] };
 
-type View = "overview" | "users" | "servers" | "activity";
+type View = "overview" | "users" | "servers" | "logs" | "activity";
 function preference(key: string, fallback: string): string {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -88,6 +95,8 @@ export function App() {
     preference("xraykeeper-desk.theme", "dark") === "light" ? "light" : "dark",
   );
   const [view, setView] = useState<View>("overview");
+  /** The filter that the page of the logs begins with. */
+  const [logFilter, setLogFilter] = useState<Partial<LogFilter>>();
   const [serverWizard, setServerWizard] = useState(false);
   const [settings, setSettings] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -107,7 +116,7 @@ export function App() {
   );
   const {
     servers, users, groups, catalog, jobs, observation, snapshot, busy, readErrors,
-    snapshotReady, inventoryReady, version, workerVersion,
+    watched, monitors, snapshotReady, inventoryReady, version, workerVersion,
     setSnapshot, setObservation,
     refresh, readInventory, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
     retry, onJobChange,
@@ -134,6 +143,7 @@ export function App() {
         setTimeout(() => setToasts((current) => current.filter((item) => item.id !== job.id)), 10_000);
   });
   const settingsDialog = useRef<HTMLDialogElement>(null);
+  useProblemNotices(monitors, language);
   const t = messages(language);
   const operator = operatorCopy(language);
   useEffect(() => {
@@ -203,6 +213,11 @@ export function App() {
       setError(error);
     }
   }
+  function openLogs(filter?: Partial<LogFilter>) {
+    setSelection(null);
+    setLogFilter(filter);
+    setView("logs");
+  }
   function openCopies() {
     setSettings(false);
     setDetail(null);
@@ -216,6 +231,23 @@ export function App() {
     if (heldBanner && value.action.id === "subscription.sync" && !compared) {
       setSelection(null);
       setView("users");
+      return;
+    }
+    // The overview shows the problems of all servers.
+    if (value.action.id === "monitor.status") {
+      setSelection(null);
+      setView("overview");
+      return;
+    }
+    if (value.action.id === "logs") {
+      openLogs();
+      return;
+    }
+    if (value.action.id === "user.new-link") {
+      setSelection(null);
+      // Without a name the person is chosen in the list.
+      if (value.values?.username) setPeopleTask({ kind: "link", username: value.values.username });
+      else setView("users");
       return;
     }
     if (/^(group|user\.many)\./.test(value.action.id)) {
@@ -333,12 +365,13 @@ export function App() {
           </span>
         </button>
         <nav aria-label="Workspace">
-          {(["overview", "users", "servers", "activity"] as View[]).map(
+          {(["overview", "users", "servers", "logs", "activity"] as View[]).map(
             (item) => (
               <button
                 key={item}
                 aria-current={view === item ? "page" : undefined}
                 onClick={() => {
+                  setLogFilter(undefined);
                   setView(item);
                   setSettings(false);
                 }}
@@ -467,6 +500,17 @@ export function App() {
               notices={notices}
               onRestore={canRestore ? () => setRestoreOpen(true) : undefined}
               monitor={monitorBanner}
+              problems={
+                <Problems
+                  rows={monitors}
+                  failed={watched && "problems" in readErrors}
+                  language={language}
+                  canChoose={(id) => catalog.some((action) => action.id === id)}
+                  onChoose={choose}
+                  onLogs={(service) => openLogs({ service })}
+                  onRetry={() => void retry.problems()}
+                />
+              }
               quickActions={
                 <QuickActions language={language} isAvailable={isQuickActionAvailable} onChoose={choose} />
               }
@@ -530,6 +574,12 @@ export function App() {
                 choose("server.add", { "ssh-user": "root", "ssh-identity": "" })
               }
             />
+          ) : view === "logs" ? (
+            servers.some((server) => server.enabled) ? (
+              <Logs language={language} first={logFilter} panel={panelHost} onStarted={onJobChange} />
+            ) : (
+              <Empty title={t.logs} body={logsCopy(language).noServers} />
+            )
           ) : (
             <Activity
               language={language}
@@ -636,6 +686,7 @@ export function App() {
             return;
           }
           setSettings(false);
+          setLogFilter(undefined);
           setView(screen);
         }}
         onAction={(action) => onAction({ action })}
@@ -657,6 +708,7 @@ export function App() {
             setPeopleTask({ kind: "many", many, names: new Set([user.username]) });
           } : undefined}
           panel={panelHost}
+          monitored={monitors?.find((row) => row.server === detail.server?.name)}
         />
       )}
       {task && ServerTask && (
@@ -710,6 +762,16 @@ export function App() {
           snapshot={visibleSnapshot}
           onNewGroup={(people) => setPeopleTask({ kind: "group", change: "make", people })}
           onDone={unselect}
+        />
+      )}
+      {peopleTask?.kind === "link" && (
+        <NewLink
+          key={peopleTask.username}
+          username={peopleTask.username}
+          language={language}
+          panel={panelHost}
+          onStarted={onJobChange}
+          onClose={peopleFrame.onClose}
         />
       )}
       {peopleTask?.kind === "add" && <AddPeople {...peopleFrame} groups={groups} />}

@@ -42,6 +42,88 @@ test("a visitor creates access, sees progress and gets a code, and the page talk
   expect(errors).toEqual([]);
 });
 
+/** Pictures of a view in both themes, for a look at the design. */
+async function shot(page: Page, name: string) {
+  const folder = process.env.XRAYKEEPER_DESK_SCREENSHOTS;
+  if (!folder) return;
+  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
+    await page.screenshot({ path: `${folder}/${name}-${theme}.png` });
+  }
+  await page.evaluate((value) => (document.documentElement.dataset.theme = value), before);
+}
+
+test("a person with many networks gets a new link after a question about the address", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  await expect(page.locator(".desk-many-networks")).toHaveText(["14 networks in a day"]);
+  await page.getByRole("button", { name: "mia", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Give a new link" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New link for mia" });
+  const make = dialog.getByRole("button", { name: "Make the new link" });
+  await expect(dialog.getByRole("radio")).toHaveCount(2);
+  await expect(make).toBeDisabled();
+  await dialog.getByRole("radio", { name: /Yes, make a new address/ }).check();
+  await expect(dialog.getByText("need to be set up again: 2. Unused codes that end: 1.")).toBeVisible();
+  await expect(make).toBeEnabled();
+  await shot(page, "new-link-question");
+  await make.click();
+  await expect(dialog.getByRole("img", { name: "Scan to connect" })).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.locator(".desk-person-text")).toHaveText(/^Your VPN has a new address.*https:\/\//s);
+  await shot(page, "new-link-ready");
+});
+
+test("the overview shows a problem that a server found, and monitoring is turned on for another one", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Problems found by the servers" });
+  await expect(panel.getByText("The disk is almost full")).toBeVisible();
+  await shot(page, "problems");
+  await panel.getByRole("button", { name: "Turn on monitoring: paris-entry" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByRole("button", { name: "Apply changes" })).toBeVisible();
+  await shot(page, "problems-turn-on");
+  const off = panel.getByText("paris-entry does not look for problems by itself.");
+  await expect(off).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  await expect(off).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("the logs of all servers are one list with filters", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Logs");
+  const lines = page.getByRole("region", { name: "Lines of all servers, times in UTC" });
+  await expect(lines.getByRole("row").first()).toBeVisible({ timeout: 20_000 });
+  await shot(page, "logs");
+  await page.getByRole("checkbox", { name: "Errors only" }).check();
+  await expect(lines.locator("tr:not(.error)")).toHaveCount(0, { timeout: 20_000 });
+  await expect(lines.getByRole("row").first()).toBeVisible();
+  await shot(page, "logs-errors");
+});
+
+test("an address that is not saved is explained with three ways on", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Users");
+  await page.getByRole("button", { name: "emma", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^More actions/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Share access", exact: true }).last().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Issue subscription access" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("select").filter({ has: page.locator('option[value="link"]') }).selectOption("link");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  const ways = dialog.getByRole("alert", { name: "Desk does not know the present address" });
+  await expect(ways.getByRole("button")).toHaveText(["Give a one-time code", "Enter the address", "Make a new address"]);
+  await shot(page, "address-not-saved");
+  await ways.getByRole("button", { name: "Enter the address" }).click();
+  await expect(dialog.getByLabel("Present address of the subscription")).toBeVisible();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByLabel("Present address of the subscription")).toBeFocused();
+  await dialog.getByLabel("Present address of the subscription").fill("https://vpn.example.com/s/one");
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByRole("button", { name: "Apply changes" })).toBeVisible();
+});
+
 test("a visitor adds a server and it joins the workspace", async ({ page }) => {
   await page.goto("/?theme=light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -207,4 +289,27 @@ test("a thousand people: a part of the list is drawn, and all can be selected", 
   await expect(apply).toBeDisabled();
   await dialog.getByRole("textbox", { name: "how many people" }).fill("1000");
   await expect(apply).toBeEnabled();
+});
+
+test("a server says how its messages get out, and what Desk does not do is a command to copy", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Problems found by the servers" });
+  await expect(panel.getByText(/^frankfurt sends no messages until/)).toBeVisible();
+  await expect(panel.getByText("xraykeeper monitor on amsterdam", { exact: true })).toBeVisible();
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, "messages-overview");
+
+  await go(page, "Servers");
+  const block = page.getByRole("dialog").getByRole("region", { name: "Messages in Telegram" });
+  for (const [server, state, picture] of [
+    ["helsinki", "Messages go to Telegram with @my_vpn_bot.", "works"],
+    ["frankfurt", "No messages until", "muted"],
+    ["amsterdam", "has the older monitoring", "old"],
+  ]) {
+    await page.getByRole("button", { name: server, exact: false }).first().click();
+    await expect(block.getByText(state, { exact: false })).toBeVisible();
+    await block.scrollIntoViewIfNeeded();
+    await shot(page, `messages-${picture}`);
+    await page.keyboard.press("Escape");
+  }
 });

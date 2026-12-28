@@ -46,6 +46,8 @@ type DeskService struct {
 	plans     plans
 	// releases is nil in tests, which must ask nobody.
 	releases *desktop.Releases
+	// notices is nil in tests, which must show nothing on this computer.
+	notices *notices
 }
 
 // newDeskService keeps the settings of copies in settingsDir, outside the workspace.
@@ -64,6 +66,7 @@ func (s *DeskService) ServiceStartup(ctx context.Context, _ application.ServiceO
 }
 func (s *DeskService) ServiceShutdown() error {
 	s.stopCopy()
+	s.notices.stop()
 	limit := copyStopLimit
 	if s.restoring.Load() {
 		limit = restoreStopLimit
@@ -288,6 +291,7 @@ func main() {
 	settings = filepath.Join(settings, "XrayKeeper Desk")
 	service := newDeskService(cfg, settings, systemKeychain{})
 	service.releases = desktop.NewReleases(deskVersion, settings, desktop.ReleaseAPI)
+	service.notices = &notices{}
 	app := application.New(application.Options{
 		Name: "XrayKeeper Desk", Icon: icon, Description: "Local Xray fleet management",
 		Services: []application.Service{application.NewService(service)},

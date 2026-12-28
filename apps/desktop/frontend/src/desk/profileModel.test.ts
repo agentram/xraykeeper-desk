@@ -73,7 +73,7 @@ test("the default method stays, the others can become the default or be turned o
   assert.deepEqual(codes(only[REALITY]), ["DEFAULT_PROFILE"]);
 });
 
-test("a server that delivers subscriptions keeps TLS, although Core only warns", () => {
+test("a server that delivers subscriptions keeps the method that this needs, although Core only warns", () => {
   const keeps = reason("DELIVERY_NEEDS_PROFILE", { profile: TLS }, false);
   const states = byProfile(server({ primaryProfile: ENCRYPTED_XHTTP, profiles: [ENCRYPTED_XHTTP, TLS], profileOptions: [
     option(TLS, { disable: [keeps] }), option(REALITY, { enable: [reason("PORT_CONFLICT", { profile: TLS })], makeDefault: [keeps] }),
@@ -221,7 +221,7 @@ test("checks are sorted from the best method to the one that fails", () => {
 // The host compares the same file with what Core answers.
 test("the page reads the answers of Core", () => {
   const { servers, probe } = JSON.parse(readFileSync(new URL("./testdata/core-answers.json", import.meta.url), "utf8")) as { servers: Server[]; probe: object };
-  const [web, old, entry, plain] = servers;
+  const [web, old, entry, plain, delivers] = servers;
   const states = (item: Server) => new Map(methodStates(item, core(item.profiles)).map((state) => [state.profile.name, state]));
   const kinds = (item: Server, name: string) => states(item).get(name)!.actions.map((action) => action.kind);
 
@@ -232,7 +232,9 @@ test("the page reads the answers of Core", () => {
   assert.deepEqual(profileEffect(runningProfiles(web), core(web.profiles), web.profiles).starts.sort(), [PLAIN_XHTTP, XHTTP_TLS].sort());
 
   assert.deepEqual(kinds(web, TLS), []);
-  assert.ok(isBlocked(states(web).get(REALITY)!, "DELIVERY_NEEDS_PROFILE"));
+  assert.ok(!isBlocked(states(web).get(REALITY)!, "DELIVERY_NEEDS_PROFILE"));
+  assert.ok(isBlocked(states(delivers).get(REALITY)!, "DELIVERY_NEEDS_PROFILE"));
+  assert.deepEqual(kinds(delivers, REALITY), ["makePrimary"]);
   assert.deepEqual(kinds(web, PLAIN_XHTTP), ["makePrimary", "disable"]);
   assert.equal(states(web).get(XHTTP_TLS)!.release, "2.3.0");
   assert.ok(isBlocked(states(old).get(HYSTERIA2)!, "XRAY_TOO_OLD"));

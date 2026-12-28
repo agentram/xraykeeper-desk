@@ -44,7 +44,17 @@
   "description": "Render and deploy stack to remote server",
   "mutation": true,
   "destructive": false,
-  "fields": [],
+  "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
   "arguments": [
    {
     "name": "server",
@@ -121,6 +131,15 @@
     "advanced": true
    },
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "servers",
     "label": "Servers, separated by commas",
     "type": "string",
@@ -155,17 +174,7 @@
   "description": "List the groups",
   "mutation": false,
   "destructive": false,
-  "fields": [
-   {
-    "name": "json",
-    "label": "Print JSON",
-    "type": "bool",
-    "default": "false",
-    "required": false,
-    "secret": false,
-    "advanced": true
-   }
-  ],
+  "fields": [],
   "arguments": []
  },
  {
@@ -179,6 +188,15 @@
    {
     "name": "allow-no-server",
     "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
     "type": "bool",
     "default": "false",
     "required": false,
@@ -204,7 +222,17 @@
   "description": "Rename a group",
   "mutation": true,
   "destructive": false,
-  "fields": [],
+  "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
   "arguments": [
    {
     "name": "group",
@@ -250,6 +278,15 @@
     "advanced": true
    },
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "remove",
     "label": "Servers to take out, separated by commas",
     "type": "string",
@@ -276,17 +313,7 @@
   "description": "Show the servers and the people of a group",
   "mutation": false,
   "destructive": false,
-  "fields": [
-   {
-    "name": "json",
-    "label": "Print JSON",
-    "type": "bool",
-    "default": "false",
-    "required": false,
-    "secret": false,
-    "advanced": true
-   }
-  ],
+  "fields": [],
   "arguments": [
    {
     "name": "group",
@@ -324,6 +351,15 @@
     "advanced": true
    },
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "remove",
     "label": "People to take out, separated by commas; without another group they get every server",
     "type": "string",
@@ -336,6 +372,166 @@
    {
     "name": "group",
     "label": "group",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "logs",
+  "title": "Logs of all servers",
+  "area": "servers",
+  "description": "Show the logs of all servers in one list",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "errors",
+    "label": "Only errors",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "service",
+    "label": "Only these services, for example xray or xraykeeper-agent (default: all)",
+    "type": "stringSlice",
+    "default": "[]",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "since",
+    "label": "Only lines since then: 30m, 2h, 3d, or a time in UTC such as 2026-12-27T18:00",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "tail",
+    "label": "Last lines of each service (with --since or --errors 5000, with --follow 10)",
+    "type": "int",
+    "default": "100",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "monitor.mute",
+  "title": "Keep messages back",
+  "area": "servers",
+  "description": "Keep the messages of servers back for a time",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "end",
+    "label": "End the silence now",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "for",
+    "label": "How long, for example 30m, 2h or 3d; 7 days at most",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "monitor.off",
+  "title": "Turn off monitoring",
+  "area": "servers",
+  "description": "Remove the monitoring from servers",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "monitor.on",
+  "title": "Turn on monitoring",
+  "area": "servers",
+  "description": "Install the monitoring on servers, or change its limits",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "monitor.status",
+  "title": "Problems found by servers",
+  "area": "servers",
+  "description": "Show the open problems of servers",
+  "mutation": false,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "all",
+    "label": "Every server in use; the default without names",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "monitor.test",
+  "title": "Send a test message",
+  "area": "servers",
+  "description": "Send a test message from servers",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
     "type": "string",
     "required": true,
     "secret": false,
@@ -1220,13 +1416,42 @@
   ]
  },
  {
+  "id": "server.free-space",
+  "title": "Remove old images",
+  "area": "servers",
+  "description": "Remove images of earlier versions from a server",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
   "id": "server.ha-apply",
   "title": "Apply HA configuration",
   "area": "servers",
   "description": "Apply HA backends, then the proxy, then removed backends, stopping on a failed dependency",
   "mutation": true,
   "destructive": false,
-  "fields": [],
+  "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
   "arguments": [
    {
     "name": "server",
@@ -1249,6 +1474,15 @@
    {
     "name": "allow-empty-delivery",
     "label": "Install even when the saved subscriptions cannot be copied to a host that has none",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
     "type": "bool",
     "default": "false",
     "required": false,
@@ -1324,7 +1558,7 @@
    },
    {
     "name": "service",
-    "label": "Service name: xray|xraykeeper-agent|xraykeeper-certificate|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)",
+    "label": "Service name: xray|haproxy|xraykeeper-agent|xraykeeper-web|xraykeeper-delivery|xraykeeper-certificate|prometheus|alertmanager|grafana|node-exporter|cadvisor|xraykeeper-telegram-bot (default: all)",
     "type": "string",
     "required": false,
     "secret": false,
@@ -1397,6 +1631,15 @@
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "monitor-up",
     "label": "Bring monitoring stack up after deploy",
@@ -1590,6 +1833,51 @@
     ],
     "name": "profile",
     "label": "profile",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.protect",
+  "title": "Protect server",
+  "area": "servers",
+  "description": "Protect a server: logins only with a key, firewall, security updates, swap, settings of the system",
+  "mutation": true,
+  "destructive": true,
+  "fields": [
+   {
+    "name": "allow",
+    "label": "More ports to open in the firewall, for example 8443/tcp,51820/udp",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "skip",
+    "label": "Parts to leave out, separated by commas: ssh,firewall,updates,swap,system",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "yes",
+    "label": "Make the changes without a question",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
     "type": "string",
     "required": true,
     "secret": false,
@@ -2538,6 +2826,15 @@
     "advanced": true
    },
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "email",
     "label": "Email used by Xray stats (shared across servers)",
     "type": "string",
@@ -2795,6 +3092,15 @@
   "destructive": false,
   "fields": [
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "username",
     "label": "Username",
     "type": "string",
@@ -2813,6 +3119,15 @@
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "username",
     "label": "Username",
@@ -2833,6 +3148,15 @@
   "destructive": false,
   "fields": [
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "username",
     "label": "Username",
     "type": "string",
@@ -2847,10 +3171,19 @@
   "id": "user.expiry-set",
   "title": "Set access end date",
   "area": "users",
-  "description": "Set user expiration date",
+  "description": "Set the end date of access",
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "date",
     "label": "Expiry date YYYY-MM-DD",
@@ -3160,13 +3493,22 @@
   "id": "user.many.add",
   "title": "Add several users",
   "area": "users",
-  "description": "Add user",
+  "description": "Add several users from a list",
   "mutation": true,
   "destructive": false,
   "fields": [
    {
     "name": "allow-no-server",
     "label": "Go on when a person has no server in use after this",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
     "type": "bool",
     "default": "false",
     "required": false,
@@ -3229,10 +3571,19 @@
   "id": "user.many.disable",
   "title": "Disable access of several users",
   "area": "users",
-  "description": "Disable user",
+  "description": "Disable several users",
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "group",
     "label": "Groups whose people change, separated by commas",
@@ -3256,10 +3607,19 @@
   "id": "user.many.enable",
   "title": "Enable access of several users",
   "area": "users",
-  "description": "Enable user",
+  "description": "Enable several users",
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "group",
     "label": "Groups whose people change, separated by commas",
@@ -3283,10 +3643,19 @@
   "id": "user.many.expiry-clear",
   "title": "Remove access end date of several users",
   "area": "users",
-  "description": "Clear user expiration date",
+  "description": "Remove the end date of access of several users",
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "group",
     "label": "Groups whose people change, separated by commas",
@@ -3310,13 +3679,74 @@
   "id": "user.many.expiry-set",
   "title": "Set access end date of several users",
   "area": "users",
-  "description": "Set user expiration date",
+  "description": "Set the end date of access of several users",
   "mutation": true,
   "destructive": false,
   "fields": [
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "date",
     "label": "Expiry date YYYY-MM-DD",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "group",
+    "label": "Groups whose people change, separated by commas",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "people",
+    "label": "Usernames, one in a line",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "renew",
+    "label": "Move the end date on by this period each time it comes, for example 1m or 30d",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.many.quota-period",
+  "title": "Choose the traffic period of several users",
+  "area": "users",
+  "description": "Count the traffic limit of several users from a day of the month, or for 30 days",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "day",
+    "label": "Day of the month (1-28) on which the traffic starts from zero at 00:00 UTC, or rolling for the last 30 days",
     "type": "string",
     "required": true,
     "secret": false,
@@ -3345,10 +3775,19 @@
   "id": "user.many.quota-set",
   "title": "Change traffic limit of several users",
   "area": "users",
-  "description": "Set per-user rolling 30d quota policy",
+  "description": "Set the traffic limit of several users",
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "enabled",
     "label": "Enable rolling 30d quota enforcement for this user",
@@ -3399,10 +3838,19 @@
   "id": "user.many.rm",
   "title": "Delete several users",
   "area": "users",
-  "description": "Remove user",
+  "description": "Remove several users",
   "mutation": true,
   "destructive": true,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "group",
     "label": "Groups whose people change, separated by commas",
@@ -3418,6 +3866,69 @@
     "required": false,
     "secret": false,
     "advanced": true
+   }
+  ],
+  "arguments": []
+ },
+ {
+  "id": "user.new-link",
+  "title": "Give a new link",
+  "area": "users",
+  "description": "Give a user a new ID, so that the old link stops working",
+  "mutation": true,
+  "destructive": true,
+  "fields": [
+   {
+    "options": [
+     "keep",
+     "new"
+    ],
+    "name": "address",
+    "label": "Address of the subscription: keep or new",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "again",
+    "label": "Make another ID although the last one still waits for a server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "options": [
+     "en",
+     "ru",
+     "zh"
+    ],
+    "name": "lang",
+    "label": "Language of the text for the user: en, ru, zh",
+    "type": "string",
+    "default": "en",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "username",
+    "label": "Username",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
    }
   ],
   "arguments": []
@@ -3684,6 +4195,15 @@
   "destructive": false,
   "fields": [
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "username",
     "label": "Username",
     "type": "string",
@@ -3702,6 +4222,15 @@
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "enabled",
     "label": "Enable rolling 30d quota enforcement for this user",
@@ -3794,6 +4323,15 @@
   "destructive": true,
   "fields": [
    {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "username",
     "label": "Username",
     "type": "string",
@@ -3839,6 +4377,15 @@
   "mutation": true,
   "destructive": false,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "base-url",
     "label": "HTTPS address of the subscription service (default: the delivery server)",
@@ -3913,6 +4460,15 @@
   "mutation": true,
   "destructive": true,
   "fields": [
+   {
+    "name": "allow-older-version",
+    "label": "Go on when a newer version of XrayKeeper deployed the server",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
    {
     "name": "username",
     "label": "Username",
@@ -4007,12 +4563,29 @@
     "advanced": false
    },
    {
+    "name": "new-address",
+    "label": "End the present address, its setup codes and the updates of its phones, and make a new one",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
     "name": "plain-xhttp",
     "label": "List vless-xhttp-plain in the HTTPS link for apps other than XrayKeeper Tunnel; an existing subscription keeps its setting",
     "type": "bool",
     "default": "false",
     "required": false,
     "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "present-address",
+    "label": "The address that the user has; it is checked and saved, and nothing else changes",
+    "type": "string",
+    "required": false,
+    "secret": true,
     "advanced": true
    },
    {

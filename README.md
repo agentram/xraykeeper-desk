@@ -22,7 +22,7 @@
 
 *All screenshots show demo data.*
 
-Version **0.18.1**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
+Version **0.19.0**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
 
 ## What you need
 
@@ -72,7 +72,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 - **Servers:** updates, logs, restart, backup, restore and a move to a new address.
 - **Copy of your data:** one encrypted file, made by itself while Desk is open, and restored on a new computer.
 - **High availability:** one entry address in front of several servers.
-- **Monitoring:** optional Grafana and Telegram alerts on the server.
+- **Monitoring:** servers look for problems by themselves; Desk shows them with what helps, and gives a notification. Grafana is optional.
 
 You see a review with the affected servers before a change is applied, and its progress and result for each server. The interface is in English, Russian and Chinese.
 

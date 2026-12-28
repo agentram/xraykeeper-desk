@@ -3,13 +3,16 @@ import type { Server, User } from "../api";
 import { desk } from "./api";
 import type { Action, Job, Route, Snapshot, UserLive } from "./api";
 import type { Language } from "./strings";
-import { actionName, messages, peopleCopy, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
+import { manyNetworks } from "./newLinkModel";
+import { actionName, fill, messages, newLinkCopy, peopleCopy, profileName, uiCopy, actionDescription, operatorCopy } from "./strings";
 import { bytes, connectedState, isRecent, liveRows, timestamp } from "./model";
 import { ActionBrowser } from "./ActionBrowser";
 import { contextualActions } from "./actions";
 import { HighAvailability } from "./HighAvailability";
 import { ConnectionMethods } from "./ConnectionMethods";
 import { Monitoring } from "./Monitoring";
+import { ServerMessages } from "./ServerMessages";
+import type { MonitorRow } from "./problemsModel";
 import { ProfileChecks } from "./ProfileChecks";
 import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
@@ -31,6 +34,7 @@ export function Detail({
   onStarted,
   onGroup,
   panel,
+  monitored,
 }: {
   language: Language;
   user?: User;
@@ -45,6 +49,8 @@ export function Detail({
   /** Puts the person into a group or takes them out; absent when Core has no groups. */
   onGroup?: (kind: "toGroup" | "fromGroup", user: User) => void;
   panel?: PanelHost;
+  /** What the server's monitoring told; absent before the first answer. */
+  monitored?: MonitorRow;
 }) {
   const shown = usePanelJobs(panel);
   const t = messages(language);
@@ -58,6 +64,7 @@ export function Detail({
   const ref = useRef<HTMLDialogElement>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [advanced, setAdvanced] = useState(false);
+  const networks = user && manyNetworks(snapshot, user.username);
   const rows = user ? liveRows(snapshot, user.username) : lastReading?.users ?? [];
   useEffect(() => {
     ref.current?.showModal();
@@ -179,6 +186,12 @@ export function Detail({
             {uiCopy(language).more} <span aria-hidden>⌄</span>
           </button>
         </div>
+        {user && networks && (
+          <section className="desk-alert warn">
+            <p>{fill(newLinkCopy(language).networksHint, { count: networks })}</p>
+            {catalog.some((action) => action.id === "user.new-link") && <button className="button" onClick={() => choose("user.new-link")}>{actionName("user.new-link", "Give a new link", language)}</button>}
+          </section>
+        )}
         {user && onGroup && (
           <section className="desk-person-groups">
             <h3>{peopleCopy(language).groups}</h3>
@@ -217,7 +230,16 @@ export function Detail({
         {server && server.deploy !== "never" && catalog.some((action) => action.id === "user.probe" && action.fields.some((field) => field.name === "all-profiles")) && (
           <ProfileChecks server={server} snapshot={snapshot} language={language} panel={panel} onStarted={(job) => job && onStarted?.(job)} />
         )}
-        {server && (
+        {server?.enabled && server.deploy !== "never" && (
+          <ServerMessages
+            row={monitored}
+            language={language}
+            canChoose={(id) => catalog.some((action) => action.id === id)}
+            onChoose={choose}
+          />
+        )}
+        {/* The older one is of interest only where it is, or where nobody knows. */}
+        {server && (!monitored || monitored.old_monitoring || monitored.state === "unknown") && (
           <Monitoring
             server={server}
             servers={servers}

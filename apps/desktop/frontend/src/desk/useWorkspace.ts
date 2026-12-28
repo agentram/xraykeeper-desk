@@ -3,6 +3,8 @@ import { backend, emptyObserver, observerBackend } from "../api";
 import type { Group, Server, User } from "../api";
 import { desk, emptySnapshot } from "./api";
 import type { Action, Job, Snapshot } from "./api";
+import { readMonitors } from "./problemsModel";
+import type { MonitorRow } from "./problemsModel";
 import { dueReads, readFailure } from "./reads";
 import type { ReadSource } from "./reads";
 
@@ -16,6 +18,7 @@ export function useWorkspace() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [observation, setObservation] = useState(emptyObserver);
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
+  const [monitors, setMonitors] = useState<MonitorRow[] | null>(null);
   const [busy, setBusy] = useState(true);
   const [readErrors, setReadErrors] = useState<Partial<Record<ReadSource, unknown>>>({});
   const [snapshotReady, setSnapshotReady] = useState(false);
@@ -115,12 +118,23 @@ export function useWorkspace() {
     const next = await observerBackend.status();
     if (mounted.current) setObservation(next);
   }), [read]);
+  // Core answers with a failure when no server in use has XrayKeeper.
+  const watched = servers.some((server) => server.enabled && server.deploy !== "never");
+  const asks = useRef(false);
+  asks.current = watched;
+  const refreshProblems = useCallback(async () => {
+    if (asks.current) await read("problems", async () => {
+      const next = readMonitors(await desk.problems());
+      if (mounted.current) setMonitors(next);
+    });
+  }, [read]);
   const retry: Record<ReadSource, () => Promise<void>> = {
     inventory: refresh,
     catalog: refreshCatalog,
     jobs: refreshJobs,
     telemetry: refreshSnapshot,
     history: refreshHistory,
+    problems: refreshProblems,
   };
   const refreshAll = useCallback(() => {
     void refresh();
@@ -129,6 +143,11 @@ export function useWorkspace() {
     void refreshSnapshot();
     void refreshHistory();
   }, [refresh, refreshCatalog, refreshJobs, refreshSnapshot, refreshHistory]);
+  /** What the button does. Problems are read also while the window is hidden, so showing it needs no question to the servers. */
+  const refreshEverything = useCallback(() => {
+    refreshAll();
+    void refreshProblems();
+  }, [refreshAll, refreshProblems]);
 
   useEffect(() => {
     mounted.current = true;
@@ -141,6 +160,7 @@ export function useWorkspace() {
       jobs: refreshJobs,
       telemetry: refreshSnapshot,
       history: refreshHistory,
+      problems: refreshProblems,
     };
     refreshAll();
     const tick = setInterval(() => {
@@ -156,7 +176,7 @@ export function useWorkspace() {
       clearInterval(tick);
       document.removeEventListener("visibilitychange", wake);
     };
-  }, [refresh, refreshCatalog, refreshJobs, refreshSnapshot, refreshHistory, refreshAll]);
+  }, [refresh, refreshCatalog, refreshJobs, refreshSnapshot, refreshHistory, refreshProblems, refreshAll]);
 
   // A finished operation can change servers and users.
   const completed = jobs
@@ -166,6 +186,10 @@ export function useWorkspace() {
   useEffect(() => {
     if (completed) void refresh();
   }, [completed, refresh]);
+  const monitored = jobs.filter((job) => job.finishedAt && /^monitor\./.test(job.action)).map((job) => `${job.id}/${job.finishedAt}`).join("|");
+  useEffect(() => {
+    if (monitored) void refreshProblems();
+  }, [monitored, refreshProblems]);
 
   function onJobChange(job?: Job) {
     if (job) {
@@ -177,9 +201,9 @@ export function useWorkspace() {
 
   return {
     servers, users, groups, catalog, jobs, observation, snapshot, busy, readErrors,
-    snapshotReady, inventoryReady, version, workerVersion,
+    watched, monitors: watched ? monitors : null, snapshotReady, inventoryReady, version, workerVersion,
     setSnapshot, setObservation,
-    refresh, readInventory, refreshCatalog, refreshJobs, refreshSnapshot, refreshHistory, refreshAll,
+    refresh, readInventory, refreshCatalog, refreshJobs, refreshSnapshot, refreshHistory, refreshAll: refreshEverything,
     retry, onJobChange,
   };
 }

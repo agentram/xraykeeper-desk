@@ -1,5 +1,5 @@
 import type { AccessNote, PlanAccess } from "./api";
-import { fill, peopleCopy, someNames } from "./strings";
+import { fill, newLinkCopy, peopleCopy, someNames } from "./strings";
 import type { Language } from "./strings";
 import { accessNotes } from "./peopleModel";
 
@@ -70,6 +70,8 @@ function Note({ note, language }: { note: AccessNote; language: Language }) {
       return <div className="desk-alert warn"><Names text={c.effectOnAgain} names={people} total={note.peopleTotal} language={language} /></div>;
     case "SERVER_WAITS":
       return <div className="desk-alert"><Names text={c.serverWaits} names={servers} language={language} /></div>;
+    case "ADDRESS_ENDS":
+      return <p className="desk-alert warn">{fill(newLinkCopy(language).ends, { phones: note.phones ?? 0, codes: note.codes ?? 0 })}</p>;
     default:
       return <p className="desk-alert warn">{text}</p>;
   }

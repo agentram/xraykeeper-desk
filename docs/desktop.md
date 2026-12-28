@@ -10,6 +10,8 @@ This guide follows the screens of the app. For the first start, see [installatio
 - [Automatic checks](#automatic-checks)
 - [Backup and recovery](#backup-and-recovery)
 - [High availability](#high-availability)
+- [Problems that servers find](#problems-that-servers-find)
+- [Logs of all servers](#logs-of-all-servers)
 - [Server monitoring](#server-monitoring)
 - [Activity](#activity)
 - [Settings and search](#settings-and-search)
@@ -128,6 +130,16 @@ Open a user:
 - **Check VPN connection** tests this person's access from your computer.
 - **Groups** shows the groups of this person and changes them.
 - **More actions** changes the limit or the end date, turns access off and on, or deletes the user.
+
+### Give a new link
+
+When a link got into other hands or a phone is lost, open the user and choose **More actions → Share access → Give a new link**. The old link stops on every server. The name, the limit, the end date, the groups and the traffic stay.
+
+- With a subscription, Desk asks whether its address changes too. Keep it when only a connection link got out: the apps get the new access by themselves. Make a new one when somebody has the address or a phone is lost; Desk says how many phones have to be set up again.
+- Then Desk shows the text for the person, in the language that you choose, with the link and the QR code.
+- When a server does not answer, the old link works there until it does. Desk names it, and ends the link later by itself while it is open.
+
+The list marks people who connected from more than 10 networks in 24 hours. That can be a shared link, or somebody who travels.
 
 ### Change several people at once
 
@@ -251,9 +263,24 @@ After you add or remove a pool server, open the entry and select **Apply HA conf
 
 See [how HA works](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md).
 
+## Problems that servers find
+
+A small program on the server looks every minute whether Xray answers, the programs run, and the memory, the disk and the certificate are fine. It also restarts a service that hangs. It opens no port.
+
+- **Turn on monitoring** on the overview installs it. The VPN goes on meanwhile.
+- **Problems found by the servers** on the overview shows each problem with the server, since when, and a button that helps. It is hidden when there is nothing to say. Desk asks once a minute while it is open.
+- A problem that begins while Desk is open gives one notification of the system. The system asks once whether Desk may show them; without the permission Desk works as before.
+- When another computer set up the Telegram messages of a server, Desk changes nothing there. Use that computer, or the terminal with the token of the bot.
+- A server has either this or the monitoring with Prometheus and Grafana, not both.
+- **Messages in Telegram** on the page of a server shows whether messages get out, sends a test message and silences the server for up to 7 days. Connecting a bot, buttons in the chat and the replacement of the older monitoring stay in the terminal: Desk shows the command to copy.
+
+## Logs of all servers
+
+**Logs** shows what the programs on all servers in use wrote, sorted by time in UTC. Choose only errors, one service or a time, and copy the lines with one button. Desk reads the logs when you open the page, change a filter or press **Read again**, and not in between. Names, addresses and IDs of people are hidden. Check the lines before you send them to somebody else.
+
 ## Server monitoring
 
-Monitoring is optional and runs on the server, also when Desk is closed. Open a server and find **Monitoring**:
+This is the older monitoring with graphs. It is optional and runs on the server, also when Desk is closed. Open a server and find **Monitoring**:
 
 - **Turn on monitoring** starts Prometheus, Alertmanager and Grafana.
 - **Set up Telegram alerts** needs a bot token from BotFather and your numeric Telegram user ID. It deploys the server again.

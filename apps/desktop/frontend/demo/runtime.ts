@@ -5,6 +5,8 @@ import { ENCRYPTED_XHTTP as XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_R
 import type { CoreProfile, MethodAction } from "../src/desk/profileModel";
 import { readPeople } from "../src/desk/peopleModel";
 import { endOfDay } from "../src/desk/usersModel";
+import type { LogLine } from "../src/desk/logsModel";
+import type { MonitorRow } from "../src/desk/problemsModel";
 import type { AccessNote, Action, ActionRequest, CopyResult, CopyStatus, Job, Plan, ProgressEvent, Result, Review, Route, ServerAccess, ServerLive, UserLive } from "../src/desk/api";
 
 // Stands in for the worker in the browser demo. It answers the calls Desk makes with
@@ -16,6 +18,7 @@ declare const __CORE_VERSION__: string;
 const catalog = catalogData as Action[];
 const NEW_XRAY = "26.12.22";
 const GB = 1024 ** 3;
+const HOUR = 60 * 60 * 1000;
 const DAY = 86_400_000;
 /** Every profile of Core; the page has its own texts for them. */
 const profiles = (enabled: string[]): CoreProfile[] => {
@@ -42,6 +45,8 @@ interface Person {
   quota: number;
   expiry?: number;
   disabled?: boolean;
+  /** Networks of the last 24 hours. */
+  networks?: number;
   /** The server this person is connected to now. */
   online?: string;
 }
@@ -109,7 +114,7 @@ let people: Person[] = [
   { username: "daniel", used: 18, quota: 100, expiry: Date.now() + 4.5 * DAY },
   { username: "emma", used: 71, quota: 300, online: "paris" },
   { username: "lucas", used: 9, quota: 100 },
-  { username: "mia", used: 93, quota: 100 },
+  { username: "mia", used: 93, quota: 100, networks: 14 },
   { username: "noah", used: 26, quota: 300, online: "helsinki" },
   { username: "olivia", used: 55, quota: 300, online: "helsinki" },
   { username: "sofia", used: 12, quota: 100, online: "paris" },
@@ -174,7 +179,7 @@ function userLive(server: Server, person: Person, at: string): UserLive {
     presenceAt: at, trafficAt: at, accessAt: at, nextCheckAt: iso(Date.now() + 9 * 60_000),
     usedBytes: used, quotaBytes: person.quota * GB, remainingBytes: Math.max(0, person.quota * GB - used),
     quotaEnabled: true, blockedByQuota: false, runtimeApplied: true,
-    routesTotal: routes, routesPassed: routes, routesFailed: 0,
+    routesTotal: routes, routesPassed: routes, routesFailed: 0, sourceNetworks: person.networks ?? 2,
   };
 }
 
@@ -389,7 +394,14 @@ function makePlan(request: ActionRequest): Plan {
     if (!name) throw new Error("INVALID_REQUEST");
     if (people.some((person) => person.username === name)) throw new Error("USER_ALREADY_EXISTS");
   }
-  const access = /^(group|user\.many|server\.backend)\./.test(request.action) ? accessOf(request) : undefined;
+  const { address, format, "present-address": present, "new-address": fresh } = request.values;
+  if (request.action === "user.new-link" && !address) throw new Error("ADDRESS_CHOICE_REQUIRED");
+  // One subscription is older than the version that saves addresses.
+  if (request.action === "user.subscription.issue" && request.values.username === "emma" && format === "link" && !present && !fresh)
+    throw new Error("LINK_NOT_SAVED");
+  const ends = address === "new" || !!fresh;
+  const access = /^(group|user\.many|server\.backend)\./.test(request.action) ? accessOf(request)
+    : address || fresh ? { noteDetails: [{ code: ends ? "ADDRESS_ENDS" : "ADDRESS_STAYS", text: "", phones: 2, codes: 1 }] } : undefined;
   const id = `demo-${++counter}`;
   const plan: Plan = {
     id, action: action.id, title: action.title, digest: id, targets: targets(request), ...(access && { access }),
@@ -489,6 +501,16 @@ function apply(request: ActionRequest, plan: Plan): Result {
         expiry: values.expiry ? endOfDay(values.expiry) : undefined,
       }].sort((a, b) => a.username.localeCompare(b.username));
       return action === "user.add" ? { text: `user added: ${name}` } : access;
+    case "user.new-link": {
+      if (person) person.networks = 1;
+      const sendLink = values.address === "new";
+      const message = {
+        en: sendLink ? "Your VPN has a new address. Add it in your app and remove the old one." : "Your VPN access was renewed. Open your app and update the subscription.",
+        ru: sendLink ? "У вашего VPN новый адрес. Добавьте его в приложение и удалите старый." : "Ваш доступ к VPN обновлён. Откройте приложение и обновите подписку.",
+        zh: sendLink ? "您的 VPN 有新地址。请在应用中添加，并删除旧地址。" : "您的 VPN 访问已更新。请打开应用并更新订阅。",
+      }[values.lang];
+      return { ...(sendLink && access), data: { username: name, address: values.address, sendLink, waiting: [], message } };
+    }
     case "user.link":
     case "user.qr":
     case "user.subscription.issue":
@@ -633,11 +655,75 @@ function apply(request: ActionRequest, plan: Plan): Result {
         text: ["NAME STATUS", ...["prometheus", "alertmanager", "grafana", "node-exporter", "cadvisor", "xraykeeper-telegram-bot"]
           .map((service) => `${service} Up 3 days (healthy)`)].join("\n"),
       };
+    case "logs":
+      return { data: demoLogs(values) };
+    case "monitor.on":
+    case "monitor.off":
+      if (server) watching[server.name] = action === "monitor.on";
+      return { text: `${server?.name}: the monitoring is ${action === "monitor.on" ? "on" : "removed"}` };
+    case "monitor.test":
+      return { text: `${server?.name}: the test message was sent` };
+    case "monitor.mute": {
+      const hours = values.for ? parseInt(values.for, 10) * (values.for.endsWith("d") ? 24 : 1) : 0;
+      if (server) silenced[server.name] = hours ? iso(Date.now() + hours * HOUR) : "";
+      return { text: `${server?.name}: ${hours ? "no messages for a while" : "messages come again"}` };
+    }
+    case "server.free-space":
+      if (server) delete found[server.name];
+      return { text: `${server?.name}: 3 images removed, 4.1 GB freed` };
     case "server.logs":
       return { text: "xraykeeper-xray   started, 26.6.27\nxraykeeper-agent  collecting usage every 60s\nxraykeeper-agent  8 users in sync" };
     default:
       return { text: `Demo: "${plan.title}" finished. The app shows the real output here.` };
   }
+}
+
+// What the servers found themselves. The disk is fine again after the old images are gone.
+const watching: Record<string, boolean> = { frankfurt: true, helsinki: true };
+const found: Record<string, MonitorRow["problems"]> = {
+  helsinki: [{ check: "disk", level: "warning", text: "disk almost full, 12% free on /", started: iso(Date.now() - 0.4 * DAY), next: "xraykeeper server free-space helsinki" }],
+};
+
+// Frankfurt is silent for a while, and Amsterdam still has the older monitoring.
+const silenced: Record<string, string> = { frankfurt: iso(Date.now() + 8 * HOUR) };
+
+function messagesOf(name: string): MonitorRow["messages"] {
+  if (silenced[name]) return { state: "muted", bot: "my_vpn_bot", muted_until: silenced[name] };
+  // A monitoring that was turned on a moment ago has no bot.
+  return name === "helsinki" || name === "frankfurt" ? { state: "works", bot: "my_vpn_bot", last_sent: iso(Date.now() - 3 * HOUR) } : { state: "off" };
+}
+
+function monitors(): { servers: MonitorRow[] } {
+  return {
+    servers: servers.filter((row) => row.enabled && row.deploy !== "never").map((row) => ({
+      server: row.name, state: watching[row.name] ? "works" : "off", problems: (watching[row.name] && found[row.name]) || [],
+      ...(watching[row.name] && { messages: messagesOf(row.name), remote: row.name === "helsinki" }),
+      old_monitoring: row.name === "amsterdam",
+    })),
+  };
+}
+
+const logSamples: [number, string, string, boolean?][] = [
+  [2900, "xraykeeper-agent", 'level=info msg="collected statistics" users=8'],
+  [2400, "xray", "[Warning] core: Xray 26.6.27 started"],
+  [1700, "haproxy", "[NOTICE] (1): Loading success."],
+  [1300, "xray", "[Info] proxy/vless/inbound: received request for tcp:[address hidden]:443"],
+  [900, "xraykeeper-agent", 'level=error msg="could not read the statistics, trying again" attempt=1', true],
+  [840, "xraykeeper-agent", 'level=info msg="collected statistics" users=8'],
+  [300, "xray", "[Info] transport/internet/tcp: accepted connection"],
+];
+
+function demoLogs(values: Record<string, string>) {
+  const lines: LogLine[] = servers.filter((row) => row.enabled && row.deploy !== "never").flatMap((row, index) =>
+    logSamples
+      .filter(([, service]) => service !== "haproxy" || row.role === "proxy")
+      .map(([ago, service, text, error]) => ({ server: row.name, service, at: iso(Date.now() - (ago + index * 37) * 1000), text, error })));
+  return {
+    lines: lines
+      .filter((line) => (!values.errors || line.error) && (!values.service || line.service === values.service))
+      .sort((a, b) => a.at.localeCompare(b.at)),
+    older: !values.since, failed: [],
+  };
 }
 
 // Copies of the workspace: made at once, and never written anywhere.
@@ -676,6 +762,7 @@ function answer(method: string, args: any[]): unknown {
     case "DeskSnapshot": return snapshot();
     case "DeskRoutes": return { items: routes(args[0].serverId, args[0].username) };
     case "ObserverStatus": return observer();
+    case "Problems": return monitors();
     case "OperationList": return jobs();
     case "OperationPlan": return makePlan(args[0]);
     case "OperationReview": return review(args[0]);

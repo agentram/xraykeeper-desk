@@ -8,7 +8,7 @@ import { usePanelJobs } from "./usePanelJobs";
 
 /** An operation that ended without success, with the lines that it printed. */
 export class OperationFailure extends Error {
-  constructor(code: string, readonly text: string) {
+  constructor(code: string, readonly text: string, readonly result?: Result) {
     super(code);
   }
 }
@@ -64,7 +64,7 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
           if (current.state === "succeeded" && !result) throw new Error("OPERATION_RESULT_UNAVAILABLE");
           if (current.state === "succeeded") return result;
           const code = current.steps.find((step) => step.code)?.code || current.code || "APPLY_UNVERIFIED";
-          throw new OperationFailure(code, result?.text ?? "");
+          throw new OperationFailure(code, result?.text ?? "", result ?? undefined);
         }
         await new Promise((resolve) => setTimeout(resolve, 500));
       }

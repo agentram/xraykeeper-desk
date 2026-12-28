@@ -272,6 +272,7 @@ A small program on the server looks every minute whether Xray answers, the progr
 - A problem that begins while Desk is open gives one notification of the system. The system asks once whether Desk may show them; without the permission Desk works as before.
 - When another computer set up the Telegram messages of a server, Desk changes nothing there. Use that computer, or the terminal with the token of the bot.
 - A server has either this or the monitoring with Prometheus and Grafana, not both.
+- **Messages in Telegram** on the page of a server shows whether messages get out, sends a test message and silences the server for up to 7 days. Connecting a bot, buttons in the chat and the replacement of the older monitoring stay in the terminal: Desk shows the command to copy.
 
 ## Logs of all servers
 

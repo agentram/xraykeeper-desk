@@ -17,6 +17,10 @@ Embeds Core 2.6.0.
   system asks once for the permission (#25).
 - **Logs of all servers** in one list, on a page of their own: only errors, one service, a time, and a button that
   copies the lines. A server that does not answer is named with the reason (#25).
+- **Messages in Telegram** on the page of a server: whether they get out, a test message and a silence for up to 7
+  days. The overview names a server whose messages do not get out or that is silent (#25).
+- What stays in the terminal, such as connecting a bot, buttons in the chat or the replacement of the older
+  monitoring, is shown as a command to copy (#25).
 
 ## 0.18.1
 

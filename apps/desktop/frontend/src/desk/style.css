@@ -2239,6 +2239,7 @@ progress[data-level="warn"] {
 }
 .desk-monitoring-actions select {
   width: auto;
+  align-self: stretch;
 }
 .desk-monitoring-note {
   margin: 8px 0 0;

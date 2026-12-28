@@ -238,7 +238,8 @@ export function Detail({
             onChoose={choose}
           />
         )}
-        {server && (
+        {/* The older one is of interest only where it is, or where nobody knows. */}
+        {server && (!monitored || monitored.old_monitoring || monitored.state === "unknown") && (
           <Monitoring
             server={server}
             servers={servers}

@@ -1366,7 +1366,9 @@ test("monitoring is checked on request and keeps Telegram setup out of an HA poo
   await page.route("**/wails/runtime", async (route) => {
     const call = route.request().postDataJSON()?.args;
     const request = call?.args?.[0];
-    if (call?.methodName === "main.DeskService.OperationPlan" && request.action === "server.monitor.status") {
+    if (call?.methodName === "main.DeskService.Problems") {
+      await route.fulfill({ json: { servers: [{ server: "Primary fixture", state: "off", problems: [], old_monitoring: true }] } });
+    } else if (call?.methodName === "main.DeskService.OperationPlan" && request.action === "server.monitor.status") {
       const plan: Plan = {
         id: "plan-monitor", action: request.action, title: request.action, digest: "fixture-digest",
         targets, mutation: false, destructive: false, createdAt: "2026-01-01T00:00:00Z",

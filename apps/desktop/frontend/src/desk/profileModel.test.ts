@@ -252,7 +252,7 @@ test("the page reads the answers of Core", () => {
 });
 
 test("a random port is high, free and not one that XrayKeeper is known for", () => {
-  const values = [0, (13180 - 10000 + 0.5) / 22768, (20000 - 10000 + 0.5) / 22768, 0.999999];
+  const values = [9999, 10000, 13180, 20000, 32767];
   const next = () => values.shift()!;
   assert.equal(randomPort([], next), 10000);
   assert.equal(randomPort([20000], next), 32767);

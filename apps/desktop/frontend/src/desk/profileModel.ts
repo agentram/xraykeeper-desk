@@ -229,10 +229,11 @@ const RESERVED_PORTS = [80, 10085, 13179, 13180, 15443];
 const USED_ON_SERVER = [80, 10085, 15443];
 
 /** A port that no method of the server has and that says nothing about what runs there. */
-export function randomPort(taken: number[], random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32): number {
+export function randomPort(taken: number[], random = () => crypto.getRandomValues(new Uint16Array(1))[0] % 32768): number {
+  // Every number up to the last port comes equally often; the ones that do not fit are drawn again.
   for (;;) {
-    const port = FIRST_RANDOM_PORT + Math.floor(random() * (LAST_RANDOM_PORT - FIRST_RANDOM_PORT + 1));
-    if (!taken.includes(port) && !RESERVED_PORTS.includes(port)) return port;
+    const port = random();
+    if (port >= FIRST_RANDOM_PORT && port <= LAST_RANDOM_PORT && !taken.includes(port) && !RESERVED_PORTS.includes(port)) return port;
   }
 }
 

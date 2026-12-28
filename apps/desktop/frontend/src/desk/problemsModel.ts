@@ -1,3 +1,5 @@
+import { shellValue } from "./operator.ts";
+import { timestamp } from "./model.ts";
 import { checkTexts, fill, problemsCopy } from "./strings/index.ts";
 import type { Language } from "./strings/index.ts";
 
@@ -12,12 +14,28 @@ export interface Problem {
   /** A command of the terminal. */
   next?: string;
 }
+/** How the messages of a server get out. */
+export interface Messages {
+  state: "off" | "works" | "failing" | "muted";
+  bot?: string;
+  last_sent?: string;
+  failing_since?: string;
+  /** `unreachable`, `token`, `chat`, `too_many`, `refused`. */
+  reason?: string;
+  muted_until?: string;
+}
 /** One server as `monitor status` describes it; Desk uses only a part. */
 export interface MonitorRow {
   server: string;
   /** `silent`: installed, but it does not work. */
   state: "works" | "silent" | "off" | "unknown";
   problems: Problem[];
+  messages?: Messages;
+  /** Buttons in the chat restart the VPN and the server, and send links. */
+  remote?: boolean;
+  links?: boolean;
+  /** Presses of the buttons do not reach the server. */
+  buttons_problem?: string;
   /** Prometheus and Grafana are on the server. */
   old_monitoring?: boolean;
   error?: string;
@@ -35,6 +53,62 @@ export function openProblems(rows: MonitorRow[]): { server: string; problem: Pro
   return rows
     .flatMap((row) => row.problems.map((problem) => ({ server: row.server, problem })))
     .sort((a, b) => Number(b.problem.level === "critical") - Number(a.problem.level === "critical") || a.problem.started.localeCompare(b.problem.started));
+}
+
+export const silenceTimes = ["1h", "8h", "24h", "3d", "7d"] as const;
+
+/**
+ * A command of the terminal for what Desk does not do itself: a bot and what a phone may command stay
+ * out of its plans.
+ */
+export function monitorCommand(kind: "bot" | "on" | "remote" | "links", server = ""): string {
+  if (kind === "bot") return "xraykeeper monitor token --all";
+  const flags = { on: "", remote: " --remote", links: " --remote --links" }[kind];
+  return `xraykeeper monitor on ${shellValue(server)}${flags}`;
+}
+
+export interface MessagesLine {
+  tone: "good" | "warn" | "";
+  text: string;
+  /** The last message, or why none gets out. */
+  more?: string;
+  /** Only a command of the terminal puts it right. */
+  connect?: boolean;
+}
+
+/** The state of the messages of a server, in the language of the person. Null when there is none to say. */
+export function messagesLine(row: MonitorRow, language: Language): MessagesLine | null {
+  const c = problemsCopy(language);
+  const m = row.messages;
+  if (row.state !== "works" || !m) return null;
+  switch (m.state) {
+    case "off":
+      return { tone: "", text: c.noMessages, connect: true };
+    case "failing":
+      return {
+        tone: "warn",
+        text: fill(c.failing, { time: timestamp(m.failing_since ?? "") }),
+        more: failingReason(m.reason, language),
+        connect: m.reason === "token" || m.reason === "chat",
+      };
+    case "muted":
+      return { tone: "", text: fill(c.muted, { time: timestamp(m.muted_until ?? "") }) };
+    case "works":
+      return {
+        tone: "good",
+        text: m.bot ? fill(c.messagesBot, { bot: m.bot }) : c.messagesWork,
+        more: m.last_sent ? fill(c.lastSent, { time: timestamp(m.last_sent) }) : undefined,
+      };
+  }
+  return null;
+}
+
+export function failingReason(reason: string | undefined, language: Language): string {
+  const c = problemsCopy(language);
+  const known: Record<string, string> = {
+    unreachable: c.reasonUnreachable, token: c.reasonToken, chat: c.reasonChat, too_many: c.reasonTooMany, refused: c.reasonRefused,
+  };
+  return Object.hasOwn(known, reason ?? "") ? known[reason!] : c.reasonOther;
 }
 
 const CONTAINER = "container:";

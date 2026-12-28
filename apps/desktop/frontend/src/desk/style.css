@@ -2220,6 +2220,23 @@ progress[data-level="warn"] {
   flex-wrap: wrap;
   gap: 8px;
 }
+.desk-command {
+  margin-top: 10px;
+}
+.desk-command small {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.desk-command div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
+}
+.desk-command code {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
 .desk-monitoring-note {
   margin: 8px 0 0;
   color: var(--secondary);

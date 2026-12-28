@@ -708,6 +708,7 @@ export function App() {
             setPeopleTask({ kind: "many", many, names: new Set([user.username]) });
           } : undefined}
           panel={panelHost}
+          monitored={monitors?.find((row) => row.server === detail.server?.name)}
         />
       )}
       {task && ServerTask && (

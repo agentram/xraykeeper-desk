@@ -292,6 +292,11 @@ export const codeTexts: Record<string, Record<Language, string>> = {
     ru: "Сообщения в Telegram для этого сервера настроил другой компьютер, а этот не знает бота. Ничего не изменено, сообщения приходят как раньше. Сделайте это на том компьютере или в терминале с токеном бота.",
     zh: "此服务器的 Telegram 消息由另一台电脑设置，本机不知道该机器人。未做任何更改，消息会继续发送。请在那台电脑上操作，或在终端中使用机器人令牌操作。",
   },
+  MONITOR_OFF: {
+    en: "The monitoring of this server was not turned on from this computer. Nothing was changed. Do this on the computer that turned it on.",
+    ru: "Мониторинг этого сервера включали не с этого компьютера. Ничего не изменено. Сделайте это на том компьютере, с которого его включили.",
+    zh: "此服务器的监控不是从本机开启的。未做任何更改。请在开启它的电脑上操作。",
+  },
   MONITOR_ON: {
     en: "This server has the small monitoring already. Turn it off first if you want Prometheus and Grafana instead.",
     ru: "На этом сервере уже есть простой мониторинг. Если вместо него нужны Prometheus и Grafana, сначала выключите его.",

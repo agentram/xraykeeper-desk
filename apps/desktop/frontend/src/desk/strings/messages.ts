@@ -744,6 +744,7 @@ export function fieldName(name: string, language: Language): string {
     "new-address": newLinkCopy(language).newAddress,
     "confirm-traffic": t.trafficConsent,
     engine: t.tool,
+    for: { en: "How long", ru: "На сколько", zh: "时长" }[language],
   };
   return names[name] ?? name.replaceAll("-", " ");
 }

@@ -186,7 +186,7 @@ export function useWorkspace() {
   useEffect(() => {
     if (completed) void refresh();
   }, [completed, refresh]);
-  const monitored = jobs.filter((job) => job.finishedAt && /^monitor\.(on|off)$/.test(job.action)).map((job) => `${job.id}/${job.finishedAt}`).join("|");
+  const monitored = jobs.filter((job) => job.finishedAt && /^monitor\./.test(job.action)).map((job) => `${job.id}/${job.finishedAt}`).join("|");
   useEffect(() => {
     if (monitored) void refreshProblems();
   }, [monitored, refreshProblems]);

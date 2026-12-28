@@ -8,7 +8,8 @@ import { OperationNotes } from "./OperationNotes";
 import { AccessPreview } from "./AccessPreview";
 import { offeredFields } from "./actions";
 import { accessNotes, askNoServer, nameList, switchedOff, turnsOn } from "./peopleModel";
-import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy } from "./strings";
+import { serverTasksCopy, uiCopy, actionName, operationLabel, errorMessage, fieldName, fill, messages, profileName, actionDescription, operatorCopy, peopleCopy, usersCopy, invitationCopy, problemsCopy } from "./strings";
+import { silenceTimes } from "./problemsModel";
 import { expiryPresetsMonths, monthsFromNow, quotaPresetsGB } from "./usersModel";
 import { backend } from "../api";
 import type { Group, Server, User } from "../api";
@@ -323,6 +324,21 @@ export function ActionDialog({
             return next;
           });
     const label = fieldName(field.name, language);
+    if (action.id === "monitor.mute") {
+      // The block of the server chose either how long or the end.
+      if (field.name === "end" || values.end === "true") return null;
+      const p = problemsCopy(language);
+      const times = [p.silence1h, p.silence8h, p.silence24h, p.silence3d, p.silence7d];
+      return (
+        <label key={field.name}>
+          {label}
+          <select required value={value} onChange={(event) => change(event.target.value)}>
+            <option value="">{t.choose}</option>
+            {silenceTimes.map((time, index) => <option key={time} value={time}>{times[index]}</option>)}
+          </select>
+        </label>
+      );
+    }
     if (["quota-bytes", "monthly-bytes"].includes(field.name))
       return (
         <label key={field.name}>

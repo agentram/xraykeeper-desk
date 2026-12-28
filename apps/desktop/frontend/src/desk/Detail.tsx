@@ -11,6 +11,8 @@ import { contextualActions } from "./actions";
 import { HighAvailability } from "./HighAvailability";
 import { ConnectionMethods } from "./ConnectionMethods";
 import { Monitoring } from "./Monitoring";
+import { ServerMessages } from "./ServerMessages";
+import type { MonitorRow } from "./problemsModel";
 import { ProfileChecks } from "./ProfileChecks";
 import { serverSignal } from "./haModel";
 import type { Selection } from "./ActionDialog";
@@ -32,6 +34,7 @@ export function Detail({
   onStarted,
   onGroup,
   panel,
+  monitored,
 }: {
   language: Language;
   user?: User;
@@ -46,6 +49,8 @@ export function Detail({
   /** Puts the person into a group or takes them out; absent when Core has no groups. */
   onGroup?: (kind: "toGroup" | "fromGroup", user: User) => void;
   panel?: PanelHost;
+  /** What the server's monitoring told; absent before the first answer. */
+  monitored?: MonitorRow;
 }) {
   const shown = usePanelJobs(panel);
   const t = messages(language);
@@ -224,6 +229,14 @@ export function Detail({
         {/* An old Core compares nothing. */}
         {server && server.deploy !== "never" && catalog.some((action) => action.id === "user.probe" && action.fields.some((field) => field.name === "all-profiles")) && (
           <ProfileChecks server={server} snapshot={snapshot} language={language} panel={panel} onStarted={(job) => job && onStarted?.(job)} />
+        )}
+        {server?.enabled && server.deploy !== "never" && (
+          <ServerMessages
+            row={monitored}
+            language={language}
+            canChoose={(id) => catalog.some((action) => action.id === id)}
+            onChoose={choose}
+          />
         )}
         {server && (
           <Monitoring

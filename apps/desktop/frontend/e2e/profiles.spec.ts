@@ -470,3 +470,43 @@ test("new keys that wait are applied or taken back", async ({ page }) => {
   await expect(dialog.getByText("The change was taken back.", { exact: false })).toBeVisible({ timeout: 30_000 });
   expect(sent).toEqual(["server.rotate-keys", "server.rotate-keys", "deploy", "server.rotate-keys", "server.rotate-keys cancel"]);
 });
+
+test("a server of a pool gets its new port by itself", async ({ page }) => {
+  // Applying the pool leaves new ports waiting, so Desk would say "done" too early.
+  const sent = await answers(page, { deploy: [{}] }, pooled);
+  const dialog = await openServer(page);
+  await dialog.getByRole("button", { name: "Change port: Hysteria2" }).click();
+  await dialog.getByLabel("New port").fill("23517");
+  await dialog.getByRole("button", { name: "Change and apply" }).click();
+  await expect(dialog.getByText("Hysteria2 uses port 23517/udp now.")).toBeVisible({ timeout: 30_000 });
+  expect(sent).toEqual(["server.profile.port hysteria2 443", "server.profile.port hysteria2 23517", "deploy"]);
+});
+
+test("keys that the server has already are not called taken back", async ({ page }) => {
+  let now: Partial<Server> = {};
+  const sent = await answers(page, { "server.rotate-keys": [{}, { text: "new keys wait" }], deploy: [failed(), {}] },
+    (items) => items.map((item) => ({ ...item, ...now })));
+  const dialog = await openServer(page);
+  await dialog.getByRole("button", { name: "Replace keys" }).click();
+  now = { deploy: "unknown", waitsFor: [] };
+  await dialog.getByRole("button", { name: "Replace and apply" }).click();
+  await dialog.getByRole("button", { name: "Take the change back" }).click({ timeout: 30_000 });
+  await expect(dialog.getByText("Desk cannot take the change back", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Take the change back" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(dialog.getByText("The server has new keys.")).toBeVisible({ timeout: 30_000 });
+  expect(sent).toEqual(["server.rotate-keys", "server.rotate-keys", "deploy", "deploy"]);
+});
+
+test("new keys that wait are named before another change", async ({ page }) => {
+  await answers(page, {}, (items) => items.map((item) => ({ ...item, deploy: "pending", waitsFor: ["keys"] })));
+  const dialog = await openServer(page);
+  await dialog.getByRole("button", { name: "Change port: Hysteria2" }).click();
+  await expect(dialog.getByText("New keys wait for this server", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Links with REALITY stop working.")).toBeVisible();
+  await expect(dialog.getByText("keep working", { exact: false })).toHaveCount(0);
+  await openServer(page);
+  await dialog.getByRole("button", { name: "Turn on: Encrypted XHTTP" }).click();
+  await expect(dialog.getByText("New keys wait for this server", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("keep working", { exact: false })).toHaveCount(0);
+});

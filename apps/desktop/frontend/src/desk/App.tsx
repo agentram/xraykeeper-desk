@@ -794,6 +794,7 @@ export function App() {
       )}
       {peopleTask?.kind === "link" && (
         <NewLink
+          servers={servers}
           key={peopleTask.username}
           username={peopleTask.username}
           language={language}

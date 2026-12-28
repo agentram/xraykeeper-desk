@@ -113,6 +113,16 @@ test("the effect is about what the server runs, not about what is saved", () => 
   assert.deepEqual(profileEffect([hysteria], core([HYSTERIA2, TLS]), [HYSTERIA2, TLS]).keeps, [HYSTERIA2]);
 });
 
+test("keys and obfuscation that wait end links with the next deploy", () => {
+  const runs = core([REALITY, HYSTERIA2]).filter((row) => [REALITY, HYSTERIA2].includes(row.name));
+  const all = [REALITY, HYSTERIA2];
+  const { keeps, stops } = profileEffect(runs, core(all), all, ["keys"]);
+  assert.deepEqual([keeps, stops.sort()], [[], [HYSTERIA2, REALITY].sort()]);
+  const hidden = profileEffect(runs, core(all), all, ["obfuscation"]);
+  assert.deepEqual([hidden.keeps, hidden.stops], [[REALITY], [HYSTERIA2]]);
+  assert.deepEqual(profileEffect(runs, core(all), all, ["ports"]).stops, []);
+});
+
 test("a change can be taken back to the same profiles", () => {
   const apply = (from: { profiles: string[]; primaryProfile: string }, steps: ReturnType<typeof undoSteps>) =>
     steps.reduce((now, step) => ({

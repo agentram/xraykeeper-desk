@@ -1,35 +1,17 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { desk } from "./api";
+import { savedServer } from "../api";
 import type { AccessNote, ActionRequest } from "./api";
 import { Names } from "./AccessPreview";
 import { AppliedChange, applyText, wayToApply } from "./AppliedChange";
-import { accessNotes } from "./peopleModel";
-import { HYSTERIA2, portOf, portProblem, randomPort, runningProfiles, sharedPort } from "./profileModel";
+import { HYSTERIA2, isMainPort, portOf, portProblem, profileEffect, randomPort, runningProfiles, sharedPort } from "./profileModel";
 import type { CoreProfile } from "./profileModel";
 import type { ServerTaskProps } from "./ServerSettings";
 import { errorMessage, fill, methodsCopy, peopleCopy, profileName } from "./strings";
+import { usePlanNotes } from "./usePlanNotes";
 import { useProfiles } from "./useProfiles";
 
 export type ServerChangeKind = "port" | "keys" | "obfuscation";
-
-/** What Core says about people before the change; null until it answered. */
-function usePlanNotes(request: ActionRequest | null) {
-  const key = request ? JSON.stringify(request) : "";
-  const [answer, setAnswer] = useState<{ notes: AccessNote[] | null; error: unknown }>({ notes: null, error: null });
-  useEffect(() => {
-    if (!key) return;
-    let alive = true;
-    // This plan is never started: the change makes one of its own.
-    desk.plan(JSON.parse(key))
-      .then((plan) => alive && setAnswer({ notes: accessNotes(plan.access), error: null }))
-      .catch((error) => alive && setAnswer({ notes: null, error }));
-    return () => {
-      alive = false;
-    };
-  }, [key]);
-  return answer;
-}
 
 /** Another port of a method, new keys of a server, or the obfuscation of Hysteria2 (its `profile` is "on" or "off"). */
 export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: ServerChangeKind }) {
@@ -44,9 +26,9 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
   const [typed, setTyped] = useState<string | null>(null);
   const suggest = (row: CoreProfile) => String(randomPort([row.port, ...enabled.map((item) => item.port)]));
   // Websites that are not on 443 are most often on 8443.
-  const main = profile?.network === "tcp" && profile.port === 443;
+  const main = !!profile && isMainPort(server!, profile.name);
   useEffect(() => {
-    if (profile && typed === null) setTyped(main && !enabled.some((row) => row.port === 8443) ? "8443" : suggest(profile));
+    if (profile && typed === null) setTyped((main && ["443", "8443"].find((text) => !portProblem(text, profile, enabled))) || suggest(profile));
   }, [profile]);
 
   const nameOf = (id: string) => profiles?.find((row) => row.name === id && profileName(id) === id)?.label ?? profileName(id);
@@ -67,18 +49,31 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
     : null);
   const note = (code: string) => notes?.find((row) => row.code === code);
 
-  const restore = async (): Promise<ActionRequest[]> =>
-    kind === "keys" ? [{ action: "server.rotate-keys", values: { cancel: "true" }, arguments: [name] }]
-    : kind === "obfuscation" ? [{ action: "server.profile.obfuscation", values: {}, arguments: [name, on ? "off" : "on"] }]
-    : [{ action: "server.profile.port", values: {}, arguments: [name, detail, String(profile!.port)] }];
-
   const running = server ? runningProfiles(server) : null;
+  const restore = async (): Promise<ActionRequest[] | null> => {
+    if (kind === "port") return [{ action: "server.profile.port", values: {}, arguments: [name, detail, String(profile!.port)] }];
+    // The former keys and the former password are gone when the deploy was recorded, although its check failed.
+    const now = await savedServer(name);
+    if (kind === "keys")
+      return now.waitsFor?.includes("keys") && now.deploy !== "unknown" ? [{ action: "server.rotate-keys", values: { cancel: "true" }, arguments: [name] }] : null;
+    if (!on && !now.waitsFor?.includes("obfuscation") && running?.some((row) => row.name === HYSTERIA2)) return null;
+    return [{ action: "server.profile.obfuscation", values: {}, arguments: [name, on ? "off" : "on"] }];
+  };
+
   const moved = profile ? sharedPort(profile, enabled).map((row) => row.name) : [];
   const newPort = profile && port ? `${port}/${profile.network}` : "";
   const present = running?.find((row) => row.name === detail);
-  const asNow = kind === "port" && !!present && portOf(present) === newPort;
-  const touched = kind === "port" ? moved : kind === "obfuscation" ? [HYSTERIA2] : [];
-  const { deploys, targets } = wayToApply(server, servers);
+  // What the server does already: only the saved change goes away.
+  const asNow = kind === "port" ? !!present && portOf(present) === newPort : kind === "obfuscation" && !!server?.waitsFor?.includes("obfuscation");
+  // What waits already comes with the same deploy.
+  const keysToo = kind !== "keys" && !!server?.waitsFor?.includes("keys");
+  const hiddenToo = kind !== "obfuscation" && !!server?.waitsFor?.includes("obfuscation");
+  const inUse = enabled.map((row) => row.name).filter((id) => !running || running.some((row) => row.name === id));
+  const own = kind === "port" ? (asNow ? [] : moved) : kind === "obfuscation" && !asNow ? [HYSTERIA2] : [];
+  const touched = kind === "keys" ? [] : keysToo ? inUse : [...new Set([...own, ...(hiddenToo ? inUse.filter((id) => id === HYSTERIA2) : [])])];
+  const saved = server && profiles ? profileEffect(running, profiles, server.profiles) : null;
+  const othersWait = waits ? !!saved && (hiddenToo || saved.moves.length + saved.stops.length + saved.starts.length > 0) : ["pending", "unknown"].includes(server?.deploy ?? "");
+  const { deploys, targets } = wayToApply(server, servers, true);
   const others = !deploys ? [] : servers.filter((item) => item.name !== name && targets.includes(item.name) && item.deploy !== "current");
   const updates = note("LINKS_UPDATE");
   const ends = note("LINKS_END");
@@ -100,7 +95,9 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
         <label>
           {c.newPort}
           <input type="text" inputMode="numeric" autoComplete="off" value={typed ?? ""} aria-invalid={!!problem} aria-describedby="desk-port-hint" onChange={(event) => setTyped(event.target.value)} />
-          <small id="desk-port-hint">{fill(main ? c.portNowMain : c.portNow, { port: profile.port })}</small>
+          <small id="desk-port-hint">
+            {present && present.port !== profile.port ? fill(c.portNext, { port: present.port, next: profile.port }) : fill(main ? c.portNowMain : c.portNow, { port: profile.port })}
+          </small>
         </label>
         {problem && <p className="desk-alert warn" role="status">{problems[problem.kind]}</p>}
         {!main && <div><button type="button" className="button" onClick={() => setTyped(suggest(profile))}>{c.anotherPort}</button></div>}
@@ -120,6 +117,7 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
       request={request}
       ready={notes !== null && (kind !== "port" || !!port)}
       saved={waits}
+      waiting
       restore={restore}
       portOwner={() => nameOf(kind === "port" ? detail : HYSTERIA2)}
     >
@@ -130,8 +128,9 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
         <>
           <h3>{c.whatChanges}</h3>
           <ul className="desk-effects">
-            {asNow ? <li>{c.portAsNow}</li> : (
+            {asNow && !touched.length ? <li>{kind === "port" ? c.portAsNow : c.obfuscationAsNow}</li> : (
               <>
+                {keysToo && <li className="danger">{c.keysToo}</li>}
                 {touched.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
                 {touched.length > 0 && enabled.length > touched.length && <li>{c.effectKeeps}</li>}
                 {people(updates, pc.linksUpdate, kind === "keys" ? c.untilKeys : c.untilMethod)}
@@ -143,8 +142,9 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
           </ul>
           {kind === "obfuscation" && on && <p className="desk-alert warn">{c.obfuscationTunnel}</p>}
           {release && <p className="desk-alert warn">{fill(c.noWayBackChange, { release })}</p>}
-          <p>{applyText(server, servers, language)}</p>
-          {deploys && server.deploy === "pending" && !waits && <p>{c.effectPending}</p>}
+          <p>{applyText(server, servers, language, true)}</p>
+          {deploys && othersWait && <p>{c.effectPending}</p>}
+          {deploys && waits && saved?.opens.map((item) => <p key={item}>{fill(c.effectOpens, { port: item })}</p>)}
           {others.map((item) => <p key={item.name}>{fill(c.effectOther, { server: item.name })}</p>)}
         </>
       )}

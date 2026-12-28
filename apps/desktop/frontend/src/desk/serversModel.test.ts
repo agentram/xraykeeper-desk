@@ -155,6 +155,21 @@ test("card actions route pooled servers through their entry", () => {
   assert.equal(cardAction(entry("never", []), [entry("never", [])]), null);
 });
 
+test("what waits for the deploy of the server itself does not go through the pool", () => {
+  const base = { enabled: true, primaryProfile: "", profiles: [], xrayVersion: "", runtime: "" };
+  const backend = (deploy: Server["deploy"], waitsFor?: Server["waitsFor"]): Server => ({ ...base, id: "a", name: "a", role: "vpn", deploy, waitsFor });
+  const entry = (deploy: Server["deploy"], enabled = true, waitsFor?: Server["waitsFor"]): Server =>
+    ({ ...base, id: "e", name: "entry", role: "proxy", deploy, waitsFor, backends: [{ serverId: "a", enabled, priority: 1 }, { serverId: "b", enabled: true, priority: 2 }] });
+  const other: Server = { ...base, id: "b", name: "b", role: "vpn", deploy: "current" };
+  const act = (item: Server, ...rest: Server[]) => cardAction(item, [item, ...rest, other]);
+  assert.deepEqual(act(backend("pending", ["ports"]), entry("current")), { id: "deploy", kind: "apply", target: "a" });
+  assert.deepEqual(act(entry("pending", true, ["keys"]), backend("current")), { id: "deploy", kind: "apply", target: "entry" });
+  // A backend that is behind comes first.
+  assert.deepEqual(act(entry("pending", true, ["keys"]), backend("pending")), { id: "server.ha-apply", kind: "apply", target: "entry" });
+  // Applying the pool would leave the keys of the entry waiting, and the removed server would never get its turn.
+  assert.deepEqual(act(backend("pending"), entry("pending", false, ["keys"])), { id: "deploy", kind: "apply", target: "entry", via: { kind: "entryFirst", entry: "entry" } });
+});
+
 test("install plans attach before applying and apply the pool last", () => {
   assert.deepEqual(installPlan("vpn", "new", [], "").map((step) => step.action), ["server.init"]);
   assert.deepEqual(installPlan("vpn", "new", [], "entry"), [

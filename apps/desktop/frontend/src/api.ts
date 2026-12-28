@@ -43,3 +43,14 @@ export const observerBackend={
  install:(engine:string)=>invoke<ObservationJob>('IntegrationInstall',engine),
 };
 export function emptyObserver():ObserverSnapshot{return {running:false,owner:'stopped',sessionId:'',policies:[],tools:[],jobs:[],latest:[],history:[],retainedSamples:0,historyLimit:5000};}
+
+/** The server as it is saved now; the list of a page can be older. */
+export async function savedServer(name: string): Promise<Server> {
+  for (let cursor = ''; ;) {
+    const page = await backend.servers(cursor);
+    const found = page.items.find((item) => item.name === name);
+    if (found) return found;
+    if (!page.nextCursor) throw new Error('SERVER_NOT_FOUND');
+    cursor = page.nextCursor;
+  }
+}

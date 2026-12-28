@@ -133,14 +133,17 @@ export interface ProfileEffect {
 }
 
 /** What a deploy does to people: from the profiles that the server runs to the ones that are saved for it. */
-export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile[], will: string[]): ProfileEffect {
+export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile[], will: string[], waitsFor: Server["waitsFor"] = []): ProfileEffect {
   const old = new Map((runs ?? []).map((profile) => [profile.name, portOf(profile)]));
   const next = saved.filter((profile) => will.includes(profile.name));
   const used = new Set(["443/tcp", ...old.values()]);
+  const same = next.filter((profile) => old.get(profile.name) === portOf(profile)).map((profile) => profile.name);
+  // New keys that wait come with the same deploy and end every link, and the obfuscation those with Hysteria2.
+  const ends = (name: string) => waitsFor.includes("keys") || (name === HYSTERIA2 && waitsFor.includes("obfuscation"));
   return {
     known: runs !== null,
-    keeps: next.filter((profile) => old.get(profile.name) === portOf(profile)).map((profile) => profile.name),
-    stops: [...old.keys()].filter((name) => !will.includes(name)),
+    keeps: same.filter((name) => !ends(name)),
+    stops: [...[...old.keys()].filter((name) => !will.includes(name)), ...same.filter(ends)],
     moves: next.flatMap((profile) => {
       const from = old.get(profile.name);
       return from && from !== portOf(profile) ? [{ name: profile.name, from, to: portOf(profile) }] : [];
@@ -163,6 +166,13 @@ export function pendingChanges(server: Server, saved: CoreProfile[]): PendingCha
 export function runningProfiles(server: Server): DeployedProfile[] | null {
   if (server.deploy === "never") return [];
   return server.deployed?.known ? server.deployed.profiles : null;
+}
+
+/** The saved profiles without the ports that wait: applying a pool leaves those on the present ones. */
+export function withoutWaitingPorts(server: Server, saved: CoreProfile[]): CoreProfile[] {
+  if (!server.waitsFor?.includes("ports")) return saved;
+  const running = runningProfiles(server);
+  return saved.map((profile) => ({ ...profile, port: running?.find((row) => row.name === profile.name)?.port ?? profile.port }));
 }
 
 export interface ProfileSet {
@@ -225,8 +235,8 @@ export function isRelease(release: string, atLeast: string): boolean {
 // As in Core: above the ports of known services and below the range that Linux takes for outgoing connections.
 const [FIRST_RANDOM_PORT, LAST_RANDOM_PORT] = [10000, 32767];
 /** Ports of XrayKeeper itself, and the old common ports of the XHTTP methods. */
-const RESERVED_PORTS = [80, 10085, 13179, 13180, 15443];
-const USED_ON_SERVER = [80, 10085, 15443];
+const USED_ON_SERVER = [80, 8444, 8445, 10085, 15443];
+const RESERVED_PORTS = [...USED_ON_SERVER, 13179, 13180];
 
 /** A port that no method of the server has and that says nothing about what runs there. */
 export function randomPort(taken: number[], random = () => crypto.getRandomValues(new Uint16Array(1))[0] % 32768): number {
@@ -258,11 +268,14 @@ export function portProblem(text: string, profile: CoreProfile, enabled: CorePro
 export function canMovePort(server: Server, servers: Server[], state: MethodState): boolean {
   const { name, port, network } = state.profile;
   if (!state.enabled || server.role === "proxy" || name === TLS || name === XHTTP_TLS) return false;
-  const main = name === REALITY || (name === XHTTP_REALITY && !server.profiles.includes(TLS));
+  const main = isMainPort(server, name);
   // One change moves both.
   if (name === XHTTP_REALITY && server.profiles.includes(REALITY)) return false;
   return !main || !(port === 443 && network === "tcp" && (server.delivery || isPoolBackend(server, servers)));
 }
+
+/** Whether a method has the port on which websites are: REALITY, and XHTTP + REALITY without TLS next to it. */
+export const isMainPort = (server: Server, name: string) => name === REALITY || (name === XHTTP_REALITY && !server.profiles.includes(TLS));
 
 export interface PortNote {
   port: string;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Server } from "../api";
 import { desk } from "./api";
 import type { Job, Plan, Result } from "./api";
 import { FailureDetail } from "./CopyDialog";
@@ -14,8 +15,9 @@ import { TaskDialog } from "./TaskDialog";
 import { OperationFailure, useOperation } from "./useOperation";
 
 /** Gives a person a new link: what stops, whether the address of the subscription stays, and what to send. */
-export function NewLink({ username, language, panel, onStarted, onClose }: {
+export function NewLink({ username, servers, language, panel, onStarted, onClose }: {
   username: string;
+  servers: Server[];
   language: Language;
   panel?: PanelHost;
   onStarted: (job?: Job) => void;
@@ -134,7 +136,7 @@ export function NewLink({ username, language, panel, onStarted, onClose }: {
               <CopyButton primary text={text} label={c.copyText} language={language} />
             </section>
           )}
-          <SharedAccess result={outcome} language={language} />
+          <SharedAccess result={outcome} servers={servers} language={language} />
         </>
       )}
     </TaskDialog>

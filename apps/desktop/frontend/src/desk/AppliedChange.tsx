@@ -14,21 +14,26 @@ import { fill, methodsCopy, serversCopy, serverTasksCopy } from "./strings";
 import { TaskDialog } from "./TaskDialog";
 import { OperationFailure, useOperation } from "./useOperation";
 
-type Step = "review" | "certificate" | "save" | "warned" | "deploy" | "done" | "undo" | "back" | "undone";
+type Step = "review" | "certificate" | "save" | "warned" | "deploy" | "done" | "undo" | "stays" | "back" | "undone";
 
-/** How a saved change gets to a server. A server of a pool is applied through its entry. */
-export function wayToApply(server: Server | undefined, servers: Server[]) {
-  const apply = server ? cardAction({ ...server, deploy: server.deploy === "never" ? "never" : "pending" }, servers) : null;
-  const deploys = apply?.kind === "apply" && apply.id && apply.via?.kind !== "entryFirst" ? apply.id : null;
-  const waits = apply?.kind === "apply" && !deploys && apply.via ? apply.via.entry : "";
+/**
+ * How a saved change gets to a server. A server of a pool is applied through its entry, except for a change
+ * that waits for the deploy of the server itself: `waiting` is true for one that is not saved yet.
+ */
+export function wayToApply(server: Server | undefined, servers: Server[], waiting = false) {
+  const apply = server ? cardAction({ ...server, deploy: server.deploy === "never" ? "never" : "pending", waitsFor: waiting ? ["ports"] : server.waitsFor }, servers) : null;
+  // The entry has to bring its pool up to date before it gets its own change.
+  const poolFirst = waiting && apply?.id === "server.ha-apply";
+  const deploys = apply?.kind === "apply" && apply.id && apply.via?.kind !== "entryFirst" && !poolFirst ? apply.id : null;
+  const waits = apply?.kind === "apply" && !deploys ? apply.via?.entry ?? (poolFirst ? apply.target : "") : "";
   const targets = !apply ? [] : apply.id === "server.ha-apply" ? poolTargets(apply.target, servers) : [apply.target];
   return { apply, deploys, waits, targets };
 }
 
 /** What happens after the change is saved, in one sentence. */
-export function applyText(server: Server, servers: Server[], language: ServerTaskProps["language"]) {
+export function applyText(server: Server, servers: Server[], language: ServerTaskProps["language"], waiting = false) {
   const c = methodsCopy(language);
-  const { apply, deploys, waits } = wayToApply(server, servers);
+  const { apply, deploys, waits } = wayToApply(server, servers, waiting);
   if (deploys) return apply!.id === "server.ha-apply" ? fill(c.effectPool, { entry: apply!.target }) : c.effectDeploy;
   return waits ? fill(c.effectWaits, { entry: waits }) : server.deploy === "never" ? c.effectNotInstalled : c.doneSaved;
 }
@@ -37,7 +42,7 @@ export function applyText(server: Server, servers: Server[], language: ServerTas
  * The dialog of a change that is saved and then applied to the server. Taking a change back also applies
  * the former settings, unless Core said that every server works again as before.
  */
-export function AppliedChange({ language, servers, server: name = "", profile, was: server, held, panel, onStarted, onClose, onNext, title, go, done, request, ready, saved: savedBefore, restore, certificate, portOwner, instead, children }: ServerTaskProps & {
+export function AppliedChange({ language, servers, server: name = "", profile, was: server, held, panel, onStarted, onClose, onNext, title, go, done, request, ready, saved: savedBefore, waiting = false, restore, certificate, portOwner, instead, children }: ServerTaskProps & {
   /** The server as it was when the dialog opened. */
   was: Server | undefined;
   title: string;
@@ -50,8 +55,10 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
   ready: boolean;
   /** The change was saved earlier and only waits. */
   saved?: boolean;
-  /** The operations that take the saved change back. */
-  restore: () => Promise<ActionRequest[]>;
+  /** The change waits for the deploy of the server itself. */
+  waiting?: boolean;
+  /** The operations that take the saved change back; null when the server can have it already and nothing brings the former state back. */
+  restore: () => Promise<ActionRequest[] | null>;
   /** Looks for the certificate before the change. */
   certificate?: { missing: string };
   /** The method that uses a port. */
@@ -73,7 +80,7 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
   const { run, read, job, busy, error, setError, asked } = useOperation(panel, onStarted);
 
   const code = error instanceof Error ? error.message : "";
-  const { apply, deploys, waits, targets } = wayToApply(server, servers);
+  const { apply, deploys, waits, targets } = wayToApply(server, servers, waiting);
   const failed = error !== null && !busy;
   const returned = operationNotes(error instanceof OperationFailure ? error.text : "", true).returned.map((item) => item.server);
   const present = servers.find((item) => item.name === name);
@@ -137,8 +144,13 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
     changedBefore.current = changed;
     outdatedBefore.current = outdated;
     setStep("undo");
-    const requests = await read(restore);
-    if (!requests) return;
+    const found = await read(async () => ({ requests: await restore() }));
+    if (!found) return;
+    const { requests } = found;
+    if (!requests) {
+      setStep("stays");
+      return;
+    }
     for (const next of requests) if (!(await run(next))) return;
     await deployBack();
   }
@@ -175,7 +187,8 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
         )
         : missingCertificate ? <button type="button" className="button primary" onClick={() => onNext("server.certificate", name, profile)}>{tasks.certificateOffer}</button>
         : code === "STATE_OUTDATED" && step !== "back" && step !== "undo" ? <>{step === "deploy" && undoButton}{difference}</>
-        : step === "warned" ? <>{undoButton}<button type="button" className="button primary" disabled={blocked} onClick={() => void deploy()}>{deploys ? c.apply : tasks.applyNext}</button></>
+        : step === "stays" ? <button type="button" className="button primary" disabled={blocked} onClick={() => void deploy()}>{c.apply}</button>
+        : step === "warned" ? <>{undoButton}<button type="button" className="button primary" disabled={blocked || (!!savedBefore && !ready)} onClick={() => void deploy()}>{deploys ? c.apply : tasks.applyNext}</button></>
         : step === "deploy" && failed ? <>{undoButton}<button type="button" className="button primary" disabled={blocked} onClick={() => void deploy()}>{c.tryAgain}</button></>
         : step === "back" ? <button type="button" className="button primary" disabled={blocked} onClick={() => void deployBack()}>{c.apply}</button>
         : step === "undo" && failed ? (
@@ -224,6 +237,8 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
               : c.deployFailed}
           </p>
         </>
+      ) : step === "stays" ? (
+        <p className="desk-alert warn" role="status">{c.cannotGoBack}</p>
       ) : step === "undo" && failed ? (
         <p className="desk-alert warn" role="status">{differs && !outdated ? `${c.undoFailed} ${c.undoDiffers}` : c.undoFailed}</p>
       ) : undone ? (
@@ -246,7 +261,7 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
           {step === "back" || (step === "undo" && changed.length > 0) ? <p>{c.keepOpenBack}</p> : step !== "undo" && deploys && <p>{c.keepOpen}</p>}
         </>
       )}
-      {mustCompare && !busy && ["review", "warned", "deploy", "back"].includes(step) && (
+      {mustCompare && !busy && ["review", "warned", "deploy", "stays", "back"].includes(step) && (
         <HeldConfirm language={language} unknown={held !== "yes"} compared={compared} onCompared={setCompared} />
       )}
     </TaskDialog>

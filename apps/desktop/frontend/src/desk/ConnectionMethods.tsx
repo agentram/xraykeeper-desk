@@ -88,9 +88,9 @@ export function ConnectionMethods({
         <h3 id="desk-methods-title">{c.title}</h3>
         <small>{c.hint}</small>
       </div>
-      {(unknown || server.deploy === "pending") && (
+      {(unknown || ["pending", "unknown"].includes(server.deploy ?? "")) && (
         <div className="desk-alert desk-methods-pending" role="status">
-          <p>{unknown ? c.unknownRuns : pending.length ? fill(c.pendingList, { changes: pending.map(pendingText).join(", ") }) : c.pending}</p>
+          <p>{unknown || server.deploy === "unknown" ? c.unknownRuns : pending.length ? fill(c.pendingList, { changes: pending.map(pendingText).join(", ") }) : c.pending}</p>
           {apply?.id && canChoose(apply.id) && (
             <button className="button primary" onClick={() => onChoose(apply.id!, { server: apply.target })}>
               {apply.via?.kind === "through"

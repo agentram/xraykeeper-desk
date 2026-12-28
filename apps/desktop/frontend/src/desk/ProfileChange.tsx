@@ -1,22 +1,13 @@
 import { useState } from "react";
-import { backend } from "../api";
+import { savedServer } from "../api";
+import { Names } from "./AccessPreview";
 import { AppliedChange, applyText, wayToApply } from "./AppliedChange";
-import { PLAIN_XHTTP, isBlocked, isRelease, methodStates, portOf, profileEffect, profilesAfter, runningProfiles, undoSteps, withoutChange } from "./profileModel";
-import type { MethodAction, ProfileSet } from "./profileModel";
+import { PLAIN_XHTTP, isBlocked, isRelease, methodStates, portOf, profileEffect, profilesAfter, runningProfiles, undoSteps, withoutChange, withoutWaitingPorts } from "./profileModel";
+import type { MethodAction } from "./profileModel";
 import type { ServerTaskProps } from "./ServerSettings";
-import { fill, methodsCopy, profileName, reasonText } from "./strings";
+import { fill, methodsCopy, peopleCopy, profileName, reasonText } from "./strings";
+import { usePlanNotes } from "./usePlanNotes";
 import { useProfileLists, useProfiles } from "./useProfiles";
-
-/** The methods that are saved for a server now. */
-async function savedProfiles(name: string): Promise<ProfileSet> {
-  for (let cursor = ""; ;) {
-    const page = await backend.servers(cursor);
-    const found = page.items.find((item) => item.name === name);
-    if (found) return found;
-    if (!page.nextCursor) throw new Error("SERVER_NOT_FOUND");
-    cursor = page.nextCursor;
-  }
-}
 
 /**
  * Turns a connection method on or off, or makes it the default: shows what that does to people,
@@ -38,11 +29,13 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const label = profileName(profile) === profile ? state?.profile.label ?? profile : profileName(profile);
   const nameOf = (id: string) => before.profiles?.find((row) => row.name === id && profileName(id) === id)?.label ?? profileName(id);
   const { deploys, targets } = wayToApply(server, servers);
-  const effect = server && action && after.current ? profileEffect(runningProfiles(server), after.profiles![0], will) : null;
+  const effect = server && action && after.current ? profileEffect(runningProfiles(server), after.profiles![0], will, server.waitsFor) : null;
+  // New keys and other settings that wait come with the same deploy, and Core names the people.
+  const { notes } = usePlanNotes(server?.waitsFor?.length ? { action: "deploy", values: {}, arguments: [name] } : null);
   // The same deploy brings the saved methods to the other servers of the pool.
   const others = !deploys ? [] : servers.filter((item) => item.name !== name && targets.includes(item.name) && item.deploy !== "current");
   const othersSaved = useProfileLists(others.map((item) => ({ enabled: item.profiles, ports: item.profilePorts })));
-  const otherEffects = others.map((item, index) => ({ server: item.name, will: item.profiles, effect: othersSaved.current ? profileEffect(runningProfiles(item), othersSaved.profiles![index], item.profiles) : null }));
+  const otherEffects = others.map((item, index) => ({ server: item.name, will: item.profiles, effect: othersSaved.current ? profileEffect(runningProfiles(item), withoutWaitingPorts(item, othersSaved.profiles![index]), item.profiles) : null }));
   const newDefault = action && action.action === "server.profile.switch" && !state!.primary;
   // The workspace needs the release already when one server has a method of it or of a later one.
   const needed = state?.enabled ? undefined : state?.release;
@@ -52,7 +45,7 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const turnsOnPlain = startsPlain || (profile === PLAIN_XHTTP && !!state && !state.enabled);
 
   async function restore() {
-    const saved = await savedProfiles(name);
+    const saved = await savedServer(name);
     const old = { profiles: was, primaryProfile: server!.primaryProfile };
     const primaryProfile = action!.action === "server.profile.switch" ? profile : old.primaryProfile;
     return undoSteps(withoutChange(saved, old, { profiles: will, primaryProfile }), saved)
@@ -89,12 +82,17 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
           <h3>{c.whatChanges}</h3>
           <ul className="desk-effects">
             {!effect.known && <li className="danger">{fill(c.effectUnknown, { names: will.map(nameOf).join(", ") })}</li>}
+            {server!.waitsFor?.includes("keys") && <li className="danger">{c.keysToo}</li>}
             {effect.stops.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
             {effect.moves.map((move) => <li key={move.name} className="danger">{fill(c.effectMoves, { ...move, name: nameOf(move.name) })}</li>)}
             {effect.keeps.length > 0 && <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>}
             {effect.known && server!.deploy !== "never" && effect.starts.filter((id) => id !== profile).map((id) => <li key={id}>{fill(c.effectStarts, { name: nameOf(id) })}</li>)}
             {newDefault && <li>{fill(c.effectDefault, { name: label })}</li>}
             {(!effect.known || effect.stops.length > 0 || effect.moves.length > 0) && <li>{turnsOnPlain ? c.effectStoppedLinks : c.effectSubscriptions}</li>}
+            {notes?.map((row) => {
+              const text = row.code === "LINKS_UPDATE" ? peopleCopy(language).linksUpdate : row.code === "LINKS_END" ? peopleCopy(language).linksEnd : "";
+              return text && <li key={row.code}><Names text={fill(text, { total: row.peopleTotal ?? 0 })} names={row.people ?? []} total={row.peopleTotal} language={language} /></li>;
+            })}
             {effect.opens.map((port) => <li key={port}>{fill(c.effectOpens, { port })}</li>)}
             {!state!.enabled && !effect.stops.length && profile !== PLAIN_XHTTP && <li>{fill(c.effectNewLink, { name: label })}</li>}
             {turnsOnPlain && <li>{fill(c.effectNewLinkPlain, { name: nameOf(PLAIN_XHTTP) })}</li>}

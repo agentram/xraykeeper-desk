@@ -2,7 +2,7 @@
 
 ## 0.20.0
 
-Embeds Core 2.7.0 (`XRAYKEEPER_CORE_COMMIT` 6474a19). Update Desk and the command line on every computer: a workspace with a
+Embeds Core 2.7.0 (`XRAYKEEPER_CORE_COMMIT` e199fd7). Update Desk and the command line on every computer: a workspace with a
 port, new keys or the obfuscation of 2.7.0 opens only in it or later.
 
 - **A port of its own for every method.** The page of a server shows the port of each method and a button **Change
@@ -13,6 +13,7 @@ port, new keys or the obfuscation of 2.7.0 opens only in it or later.
   The keys come with the deploy that follows; until then everything works as before, and the change can be taken back.
 - **Obfuscation of Hysteria2** can be turned on for networks that recognize and block it.
 - The page of a server names what waits for the next deploy: ports, keys and the obfuscation.
+- **The icon on macOS** has the size, the corners and the light of the other icons in the Dock.
 
 ## 0.19.0
 

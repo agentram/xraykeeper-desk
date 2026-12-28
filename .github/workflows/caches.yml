@@ -18,4 +18,4 @@ jobs:
       pull-requests: read
     steps:
       - name: Clean the caches
-        uses: agentram/xraykeeper/.github/actions/clean-caches@6474a193973dc35cdc4eb7338595f68c98364455
+        uses: agentram/xraykeeper/.github/actions/clean-caches@e199fd73998bd915e6a41ded55a967e41da3f52f

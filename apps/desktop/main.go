@@ -27,9 +27,6 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-//go:embed assets/icon.png
-var icon []byte
-
 var workerSHA256 string
 var deskVersion = "dev"
 

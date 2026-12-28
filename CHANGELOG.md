@@ -19,6 +19,7 @@ Embeds Core 2.6.0.
   copies the lines. A server that does not answer is named with the reason (#25).
 - **Messages in Telegram** on the page of a server: whether they get out, a test message and a silence for up to 7
   days. The overview names a server whose messages do not get out or that is silent (#25).
+- **The security profile `strict`** in the settings of a server blocks torrents that hide themselves, and most of Tor.
 - What stays in the terminal, such as connecting a bot, buttons in the chat or the replacement of the older
   monitoring, is shown as a command to copy (#25).
 

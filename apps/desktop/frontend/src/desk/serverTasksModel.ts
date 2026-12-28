@@ -16,7 +16,7 @@ const image = (name: string): Setting => ({ name: `${name}_IMAGE`, group: "image
 // The list of Core 2.2 (internal/cli/deploy_settings.go). Core checks every value again.
 export const settingList: Setting[] = [
   { name: "CONNECTION_DIAGNOSTICS", group: "main", fallback: "basic", options: ["basic", "debug", "off"] },
-  { name: "SECURITY_PROFILE", group: "main", fallback: "minimal", options: ["minimal", "off"] },
+  { name: "SECURITY_PROFILE", group: "main", fallback: "minimal", options: ["minimal", "strict", "off"] },
   { name: "THREAT_DNS_SERVERS", group: "main", fallback: "9.9.9.9,149.112.112.112" },
   { name: "TELEGRAM_BOT_TOKEN", group: "telegram", secret: true },
   { name: "TELEGRAM_OWNER_USER_ID", group: "telegram" },

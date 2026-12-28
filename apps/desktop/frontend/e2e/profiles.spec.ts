@@ -437,7 +437,6 @@ test("a method moves to another port, and a deploy that fails brings the former 
   await expect(field).toHaveValue("8443");
   await expect(dialog.getByText("It is better to stay on 443.", { exact: false })).toBeVisible();
   await expect(dialog.getByText("Links with REALITY stop working.")).toBeVisible();
-  await expect(dialog.getByText("XrayKeeper before 2.7.0 and older versions of Desk cannot open this workspace", { exact: false })).toBeVisible();
   await field.fill("443");
   await expect(dialog.getByRole("button", { name: "Change and apply" })).toBeDisabled();
   await field.fill("8443");

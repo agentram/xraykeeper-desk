@@ -194,7 +194,7 @@ test("a visitor moves a method to another port, takes that back by hand and repl
   await expect(dialog.getByText("The server has new keys.")).toBeVisible({ timeout: 20_000 });
   await dialog.getByRole("button", { name: "Back to the server" }).click();
   await dialog.getByRole("button", { name: "Turn on obfuscation" }).click();
-  await expect(dialog.getByText("XrayKeeper Tunnel cannot do obfuscation yet", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("XrayKeeper Tunnel before 0.9.0 cannot do obfuscation", { exact: false })).toBeVisible();
   await shot(page, "obfuscation-on");
   await dialog.getByRole("button", { name: "Turn on and apply" }).click();
   await expect(dialog.getByText("Obfuscation of Hysteria2 is on.")).toBeVisible({ timeout: 20_000 });

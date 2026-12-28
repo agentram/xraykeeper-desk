@@ -285,7 +285,7 @@ const knownNotes = [
   /^note: vless-xhttp-plain adds no transport encryption: /,
   /^note: (use the encrypted profile instead: |a proxy does not support )/,
   /^note: vless-xhttp-tls is off too, /,
-  /^note: XrayKeeper Tunnel does not know the obfuscation yet /,
+  /^note: XrayKeeper Tunnel reads the obfuscation since /,
 ];
 /** Warnings and notes of Core after it saved a change that the dialog did not say before. */
 export function profileWarnings(text: string | undefined): string[] {

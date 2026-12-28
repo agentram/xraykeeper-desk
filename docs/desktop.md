@@ -78,7 +78,7 @@ The default method cannot be turned off: make another one the default first. An 
 
 **Change port** moves a method to another port, for example when a network blocks the usual one. Desk suggests a random free port. It names the people whose subscription updates by itself and those who need a new link, because links with the former port stop working. TLS and XHTTP + TLS stay on 443, where the website and the certificate are. REALITY should stay there too: it looks like a website, and those are on 443. A server that delivers subscriptions, an entry server and the servers behind it keep 443/tcp.
 
-**Turn on obfuscation** hides Hysteria2 behind a password that is part of the links. Use it only where a network recognizes and blocks ordinary Hysteria2. XrayKeeper Tunnel cannot do it yet and connects with another method.
+**Turn on obfuscation** hides Hysteria2 behind a password that is part of the links. Use it only where a network recognizes and blocks ordinary Hysteria2. XrayKeeper Tunnel before 0.9.0 cannot do it and connects with another method.
 
 **Replace keys** makes new keys for the server. Use it when a copy of the workspace or the server was in the hands of a stranger. All links for this server stop working with the deploy that follows; subscriptions update by themselves. The servers of an HA pool have the same key: replace it in a terminal, in the order that the [HA guide](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md) of Core describes.
 

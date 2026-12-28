@@ -57,9 +57,9 @@ certificate for them. The release notes say so and explain how to check and
 open the files.
 
 1. Merge the version into `main` and run the **Release** workflow there. It
-   builds the four packages, runs the operator journeys, compares every
-   package with the commit and leaves a draft release with `SHA256SUMS.txt`.
-   A new run replaces the draft.
+   builds the four packages, compares every package with the commit and leaves
+   a draft release with `SHA256SUMS.txt`. A new run replaces the draft. The
+   operator journeys run before the pull request with `scripts/check_local.sh`.
 2. Read the notes of the draft. Download the package of your system, check its
    checksum and open it with a separate `--data-dir`.
 3. Publish the draft. This creates the tag, and the files cannot be changed

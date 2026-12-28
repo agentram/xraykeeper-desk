@@ -1,0 +1,21 @@
+name: Caches
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '10 2 * * *'
+
+permissions: {}
+
+jobs:
+  clean:
+    name: Clean Caches
+    if: github.repository == 'agentram/xraykeeper-desk'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Clean the caches
+        uses: agentram/xraykeeper/.github/actions/clean-caches@96e211abb349057671c017a94872ecf926c66cd9

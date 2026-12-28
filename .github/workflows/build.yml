@@ -25,10 +25,10 @@ on:
       scope:
         description: Validation or package to run
         type: choice
-        options: [linux, windows, macos-arm64, macos-amd64, operator, all]
+        options: [linux, windows, macos-arm64, macos-amd64, packages, operator, all]
         default: linux
         required: true
-  # The Release workflow builds every package with scope `all`.
+  # The Release workflow builds the four packages with scope `packages`. The operator journeys ran before the pull request.
   workflow_call:
     inputs:
       scope:
@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ github.event_name != 'workflow_dispatch' && fromJSON('["linux","windows"]') || inputs.scope == 'all' && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
+        platform: ${{ github.event_name != 'workflow_dispatch' && fromJSON('["linux","windows"]') || contains(fromJSON('["all","packages"]'), inputs.scope) && fromJSON('["linux","windows","macos-arm64","macos-amd64"]') || fromJSON(format('["{0}"]', inputs.scope)) }}
     env:
       XRAYKEEPER_TARGET: ${{ startsWith(matrix.platform, 'macos-') && 'darwin' || matrix.platform }}
       XRAYKEEPER_ARCH: ${{ matrix.platform == 'macos-arm64' && 'arm64' || 'amd64' }}

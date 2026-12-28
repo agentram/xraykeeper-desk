@@ -111,3 +111,52 @@ test("the messages of another computer stay, and a server without monitoring get
   await expect(off).toHaveCount(0, { timeout: 40_000 });
   await expect(panel.getByRole("button", { name: /Primary fixture$/ })).toHaveCount(2);
 });
+
+// The second server has the monitoring of this computer since the journey before.
+test("a server is silenced and hears again, and a test message needs the bot", async ({ page }) => {
+  await page.request.post("/fixture/messages");
+  await page.goto("/");
+  const panel = problems(page);
+  await expect(panel).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const block = dialog.getByRole("region", { name: "Messages in Telegram" });
+  const open = async () => {
+    await page.getByRole("navigation").getByRole("button", { name: "Servers", exact: true }).click();
+    await page.getByRole("button", { name: /Backup fixture/ }).first().click();
+    await expect(block).toBeVisible({ timeout: 30_000 });
+  };
+  const apply = async () => {
+    await dialog.getByRole("button", { name: "Review changes" }).click();
+    await dialog.getByRole("button", { name: "Apply changes" }).click();
+    await expect(dialog.getByText("Completed").first()).toBeVisible({ timeout: 40_000 });
+  };
+  const close = () => dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+  const silent = panel.getByText(/^Backup fixture sends no messages until/);
+  const overview = () => page.getByRole("navigation").getByRole("button", { name: "Overview", exact: true }).click();
+
+  await open();
+  await expect(block.getByText("Messages go to Telegram.")).toBeVisible({ timeout: 30_000 });
+  await expect(block.getByText("xraykeeper monitor on 'Backup fixture' --remote", { exact: true })).toBeVisible();
+  await block.getByRole("combobox", { name: "Silence for…" }).selectOption("8h");
+  await expect(dialog.getByLabel("How long")).toHaveValue("8h");
+  await apply();
+  await close();
+  await overview();
+  await expect(silent).toBeVisible({ timeout: 40_000 });
+  await shot(page, "messages-journey-silent");
+
+  await open();
+  await block.getByRole("button", { name: "End the silence" }).click();
+  await apply();
+  await close();
+  await overview();
+  await expect(silent).toHaveCount(0, { timeout: 40_000 });
+
+  await open();
+  await block.getByRole("button", { name: "Send a test message" }).click();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await dialog.getByRole("button", { name: "Apply changes" }).click();
+  await expect(dialog.getByText("this one does not know the bot", { exact: false }).first()).toBeVisible({ timeout: 40_000 });
+  await shot(page, "messages-journey-no-bot");
+});

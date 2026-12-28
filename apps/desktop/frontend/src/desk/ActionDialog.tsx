@@ -324,8 +324,8 @@ export function ActionDialog({
             return next;
           });
     const label = fieldName(field.name, language);
-    if (action.id === "monitor.mute") {
-      // The block of the server chose either how long or the end.
+    // The block of the server chose either how long or the end of a silence.
+    if (action.id === "monitor.mute" && argumentIndex === undefined) {
       if (field.name === "end" || values.end === "true") return null;
       const p = problemsCopy(language);
       const times = [p.silence1h, p.silence8h, p.silence24h, p.silence3d, p.silence7d];

@@ -71,6 +71,8 @@ type node struct {
 	Problems  []monitor.Problem `json:"problems"`
 	// Bot says that it sends messages with a bot of another computer.
 	Bot bool `json:"bot"`
+	// Muted is the end of a silence of the messages.
+	Muted time.Time `json:"muted"`
 }
 
 // Run answers as a fake ssh or scp when this process was started as one. TestMain calls it
@@ -334,6 +336,30 @@ func monitoring(dir string, on, bot bool, problems ...monitor.Problem) error {
 	return save(dir, state)
 }
 
+var silence = regexp.MustCompile(`\+(\d+) seconds`)
+
+// mute starts a silence of the given seconds, and without them ends it.
+func mute(dir string, seconds []string) error {
+	unlock, err := lock(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	state, err := load(dir)
+	if err != nil {
+		return err
+	}
+	state.Muted = time.Time{}
+	if seconds != nil {
+		long, err := time.ParseDuration(seconds[1] + "s")
+		if err != nil {
+			return err
+		}
+		state.Muted = time.Now().UTC().Add(long)
+	}
+	return save(dir, state)
+}
+
 // monitorAnswer is what deploy.LookAtMonitorCommand prints; the service worked a moment ago.
 func monitorAnswer(dir string) (string, error) {
 	node, err := load(dir)
@@ -345,7 +371,7 @@ func monitorAnswer(dir string) (string, error) {
 	if node.Monitored {
 		found := monitor.State{Saved: now, Problems: node.Problems}
 		if node.Bot {
-			found.Messages = &monitor.Delivery{}
+			found.Messages = &monitor.Delivery{MutedUntil: node.Muted}
 		}
 		raw, err := json.Marshal(found)
 		if err != nil {
@@ -458,6 +484,15 @@ func run(tool string, args []string) int {
 		// deploy.LookAtMonitorCommand, which the worker quotes once more for a time limit.
 		if out, err := monitorAnswer(filepath.Join(state, host)); err == nil {
 			fmt.Print(out)
+			return 0
+		}
+	case strings.Contains(command, "/usr/local/lib/xraykeeper-monitor/xraykeeper-monitor test"):
+		// deploy.TestMonitorCommand.
+		fmt.Println(`{"sent":true}`)
+		return 0
+	case strings.Contains(command, monitor.MuteFile) && (silence.MatchString(command) || strings.Contains(command, "rm -f "+monitor.MuteFile)):
+		// deploy.MuteMonitorCommand.
+		if mute(filepath.Join(state, host), silence.FindStringSubmatch(command)) == nil {
 			return 0
 		}
 	case strings.Contains(command, "/usr/local/lib/xraykeeper-monitor"):

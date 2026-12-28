@@ -258,6 +258,10 @@ func serveProblems(t *testing.T, ctx context.Context, fixture string, cfg deskto
 		done(w, nodes.SetProblems(primary.Host, append(problems, monitor.Problem{ID: "xray", Level: monitor.Critical,
 			Text: "Xray does not answer", Next: "xraykeeper server logs <server> --service xray", Started: time.Now().UTC()})...))
 	})
+	// The second server now sends messages, with a bot that this computer does not know.
+	mux.HandleFunc("POST /fixture/messages", func(w http.ResponseWriter, _ *http.Request) {
+		done(w, nodes.SetProblems(backup.Host))
+	})
 	mux.Handle("POST /wails/runtime", deskRuntime(service))
 	page := httptest.NewServer(mux)
 	t.Cleanup(page.Close)

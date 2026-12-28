@@ -43,6 +43,7 @@ import { RestoreDialog } from "./RestoreDialog";
 import { ProfileChange } from "./ProfileChange";
 import type { MethodAction } from "./profileModel";
 import { ServerCertificate } from "./ServerCertificate";
+import { ServerChange } from "./ServerChange";
 import { ServerSettings } from "./ServerSettings";
 import { SubscriptionInfoDialog } from "./SubscriptionInfoDialog";
 import { TakeOver } from "./TakeOver";
@@ -56,7 +57,7 @@ import { isPaletteShortcut, paletteShortcut } from "./palette";
 import type { Language } from "./strings";
 
 // Actions with a dialog of their own instead of the form made from the catalog.
-const tasks: Record<string, "settings" | "takeOver" | "certificate" | "info" | "profile"> = {
+const tasks: Record<string, "settings" | "takeOver" | "certificate" | "info" | "profile" | "port" | "keys" | "obfuscation"> = {
   "server.settings": "settings",
   "server.set-settings": "settings",
   "server.take-over": "takeOver",
@@ -64,10 +65,20 @@ const tasks: Record<string, "settings" | "takeOver" | "certificate" | "info" | "
   "server.profile.enable": "profile",
   "server.profile.disable": "profile",
   "server.profile.switch": "profile",
+  "server.profile.port": "port",
+  "server.profile.obfuscation": "obfuscation",
+  "server.rotate-keys": "keys",
   "subscription.info": "info",
   "subscription.set-info": "info",
 };
 const serverTasks = { settings: ServerSettings, takeOver: TakeOver, certificate: ServerCertificate };
+/** What a dialog has to know before it can explain a change. Without that the form asks for it. */
+const explained: Record<string, (server?: string, detail?: string) => boolean> = {
+  profile: (server, detail) => !!(server && detail),
+  port: (server, detail) => !!(server && detail),
+  obfuscation: (server, detail) => !!(server && detail),
+  keys: (server) => !!server,
+};
 /** Both actions of a pair open the same dialog, so a search lists one of them. The logs are a page of their own. */
 const sameDialog = ["server.set-settings", "subscription.info", "logs"];
 
@@ -261,8 +272,7 @@ export function App() {
     const kind = tasks[value.action.id];
     const server = value.arguments?.[0] || value.values?.server || undefined;
     const profile = value.arguments?.[1] || undefined;
-    // Without a method there is nothing to explain yet: the form asks for it.
-    if (kind && (kind !== "profile" || (server && profile))) {
+    if (kind && (explained[kind]?.(server, profile) ?? true)) {
       setSelection(null);
       setTask({ kind, action: value.action.id, server, profile });
       return;
@@ -287,7 +297,7 @@ export function App() {
     else if (apply && server) setDetail({ server });
     else choose(action, {}, profile ? [name, profile] : [name]);
   }
-  const ServerTask = task && task.kind !== "info" && task.kind !== "profile" ? serverTasks[task.kind] : null;
+  const ServerTask = task && task.kind in serverTasks ? serverTasks[task.kind as keyof typeof serverTasks] : null;
   const cc = copiesCopy(language);
   const rc = releaseCopy(language);
   const newVersion = release?.on ? release.latest : undefined;
@@ -733,6 +743,24 @@ export function App() {
           server={task.server}
           profile={task.profile}
           action={task.action as MethodAction["action"]}
+          held={held}
+          panel={panelHost}
+          onStarted={onJobChange}
+          onClose={() => {
+            setTask(null);
+            void refresh();
+          }}
+          onNext={nextStep}
+        />
+      )}
+      {(task?.kind === "port" || task?.kind === "keys" || task?.kind === "obfuscation") && (
+        <ServerChange
+          key={task.action + task.server + task.profile}
+          kind={task.kind}
+          language={language}
+          servers={servers}
+          server={task.server}
+          profile={task.profile}
           held={held}
           panel={panelHost}
           onStarted={onJobChange}

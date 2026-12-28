@@ -156,6 +156,52 @@ test("a visitor turns on a connection method and compares all of them", async ({
   await expect(dialog.getByRole("table", { name: "Which method works best from here?" }).getByRole("rowheader")).toHaveText([/^Hysteria2/, /^TLS/, /^XHTTP \+ TLS/], { timeout: 20_000 });
 });
 
+test("a visitor moves a method to another port, takes that back by hand and replaces the keys", async ({ page }) => {
+  await page.goto("/");
+  await go(page, "Servers");
+  await page.getByRole("button", { name: /frankfurt/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  const card = dialog.getByRole("listitem", { name: "Encrypted XHTTP" });
+  // The servers of a pool stay on 443/tcp with REALITY, and share its key.
+  await expect(dialog.getByRole("button", { name: "Change port: REALITY" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Replace keys" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Change port" }).click();
+  const field = dialog.getByLabel("New port");
+  await expect(field).toHaveValue(/^[1-3]\d{4}$/);
+  await field.fill("13180");
+  await expect(dialog.getByText("This is the present port.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Change and apply" })).toBeDisabled();
+  await field.fill("24817");
+  await expect(dialog.getByText("Links with Encrypted XHTTP stop working.")).toBeVisible();
+  await expect(dialog.getByText("A new link is needed (1): lucas.")).toBeVisible();
+  await expect(dialog.getByText("Port 24817/tcp must be open in the firewall", { exact: false })).toBeVisible();
+  await shot(page, "port-change");
+  await dialog.getByRole("button", { name: "Change and apply" }).click();
+  await expect(dialog.getByText("Encrypted XHTTP uses port 24817/tcp now.")).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await expect(card.getByText(/^Port 24817\/tcp · Apps: /)).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).first().click();
+
+  await page.getByRole("button", { name: /helsinki/ }).first().click();
+  // TLS has its website and certificate on 443.
+  await expect(dialog.getByRole("button", { name: "Change port: Hysteria2" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Change port: TLS" })).toHaveCount(0);
+  await shot(page, "server-ports-keys");
+  await dialog.getByRole("button", { name: "Replace keys" }).click();
+  await expect(dialog.getByText("Until then this server does not work for them.", { exact: false })).toBeVisible();
+  await shot(page, "keys-replace");
+  await dialog.getByRole("button", { name: "Replace and apply" }).click();
+  await expect(dialog.getByText("The server has new keys.")).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await dialog.getByRole("button", { name: "Turn on obfuscation" }).click();
+  await expect(dialog.getByText("XrayKeeper Tunnel cannot do obfuscation yet", { exact: false })).toBeVisible();
+  await shot(page, "obfuscation-on");
+  await dialog.getByRole("button", { name: "Turn on and apply" }).click();
+  await expect(dialog.getByText("Obfuscation of Hysteria2 is on.")).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await expect(dialog.getByRole("listitem", { name: "Hysteria2" }).getByText("Obfuscation is on")).toBeVisible();
+});
+
 test("the demo starts in the language and theme of the page that embeds it", async ({ page }) => {
   await page.goto("/?lang=ru&theme=dark");
   await expect(page.getByRole("heading", { level: 1, name: "Доступ работает" })).toBeVisible();

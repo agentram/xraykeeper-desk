@@ -21,12 +21,14 @@ const GB = 1024 ** 3;
 const HOUR = 60 * 60 * 1000;
 const DAY = 86_400_000;
 /** Every profile of Core; the page has its own texts for them. */
-const profiles = (enabled: string[]): CoreProfile[] => {
+const profiles = (enabled: string[], ports = ""): CoreProfile[] => {
+  const own = Object.fromEntries(ports.split(",").map((item) => item.split("=")));
+  const main = Number(own.main) || 443;
   const row = (name: string, label: string, port: number, network = "tcp", certificate = false) =>
-    ({ name, label, port, network, certificate, description: label, apps: "" });
+    ({ name, label, port: Number(own[name]) || port, network, certificate, description: label, apps: "" });
   return [
-    row(REALITY, "REALITY", 443), row(TLS, "TLS", 443, "tcp", true), row(XHTTP, "Encrypted XHTTP", 13180), row(PLAIN_XHTTP, "Plain XHTTP", 13179),
-    row(XHTTP_REALITY, "XHTTP + REALITY", enabled.includes(TLS) ? 8443 : 443), row(XHTTP_TLS, "XHTTP + TLS", 443),
+    row(REALITY, "REALITY", main), row(TLS, "TLS", main, "tcp", true), row(XHTTP, "Encrypted XHTTP", 13180), row(PLAIN_XHTTP, "Plain XHTTP", 13179),
+    row(XHTTP_REALITY, "XHTTP + REALITY", enabled.includes(TLS) ? 8443 : main), row(XHTTP_TLS, "XHTTP + TLS", main),
     row(HYSTERIA2, "Hysteria2", 443, "udp", true),
   ];
 };
@@ -56,9 +58,29 @@ const countries: Record<string, string> = {
   london: "GB", madrid: "ES", milan: "IT", oslo: "NO", stockholm: "SE", tokyo: "JP", vienna: "AT", warsaw: "PL", zurich: "CH",
 };
 const countryOf = (name = "") => countries[name.toLowerCase().split(/[^a-z]/)[0]] ?? "SE";
-const deployed = (enabled: string[]) => ({
+/** Servers whose Hysteria2 runs behind a password now. */
+const obfuscating = new Set<string>();
+/** What waits for the next deploy besides the methods. */
+const waitsFor = (server: Server, keys: boolean): Server["waitsFor"] => {
+  const running = new Map(server.deployed?.profiles.map((row) => [row.name, row.port]));
+  return [
+    ...(profiles(server.profiles, server.profilePorts).some((row) => running.has(row.name) && running.get(row.name) !== row.port) ? ["ports" as const] : []),
+    ...(keys ? ["keys" as const] : []),
+    ...(!!server.obfuscated !== obfuscating.has(server.id) ? ["obfuscation" as const] : []),
+  ];
+};
+/** Saves a change of the ports, keys or obfuscation; without a difference to the running server nothing waits. */
+const wait = (server: Server, next: Partial<Server>, keys = !!server.waitsFor?.includes("keys")) => {
+  servers = servers.map((row) => {
+    if (row !== server) return row;
+    const changed = { ...row, ...next };
+    const waits = waitsFor(changed, keys);
+    return { ...changed, waitsFor: waits, deploy: waits?.length || String(row.profiles) !== String(row.deployed?.profiles.map((item) => item.name)) ? "pending" : "current" };
+  });
+};
+const deployed = (enabled: string[], ports = "") => ({
   known: true, primaryProfile: enabled[0],
-  profiles: profiles(enabled).filter((row) => enabled.includes(row.name)).map(({ name, port, network }) => ({ name, port, network })),
+  profiles: profiles(enabled, ports).filter((row) => enabled.includes(row.name)).map(({ name, port, network }) => ({ name, port, network })),
 });
 /** The rules of Core, as far as the servers of this demo need them. */
 function options(server: Server): ProfileOption[] {
@@ -386,6 +408,14 @@ function listProblems(request: ActionRequest): string[] {
   });
 }
 
+/** Who gets a change of the links by the subscription, and who needs a new link: in this demo one person has only a link. */
+function linksOf({ arguments: [name] }: ActionRequest): Plan["access"] {
+  const server = byName(name);
+  const names = people.filter((person) => !person.disabled && server && serversOf(person.username).some((row) => row.id === entryOf(server, servers).id)).map((person) => person.username);
+  const note = (code: string, list: string[]) => (list.length ? [{ code, text: "", people: list.slice(0, 100), peopleTotal: list.length }] : []);
+  return { noteDetails: [...note("LINKS_UPDATE", names.filter((person) => person !== "lucas")), ...note("LINKS_END", names.filter((person) => person === "lucas"))] };
+}
+
 function makePlan(request: ActionRequest): Plan {
   const action = catalog.find((item) => item.id === request.action);
   if (!action) throw new Error("ACTION_UNAVAILABLE");
@@ -401,6 +431,7 @@ function makePlan(request: ActionRequest): Plan {
     throw new Error("LINK_NOT_SAVED");
   const ends = address === "new" || !!fresh;
   const access = /^(group|user\.many|server\.backend)\./.test(request.action) ? accessOf(request)
+    : ["server.profile.port", "server.profile.obfuscation"].includes(request.action) || (request.action === "server.rotate-keys" && !request.values.cancel) ? linksOf(request)
     : address || fresh ? { noteDetails: [{ code: ends ? "ADDRESS_ENDS" : "ADDRESS_STAYS", text: "", phones: 2, codes: 1 }] } : undefined;
   const id = `demo-${++counter}`;
   const plan: Plan = {
@@ -575,6 +606,21 @@ function apply(request: ActionRequest, plan: Plan): Result {
           primaryProfile: action === "server.profile.switch" ? profile : row.primaryProfile,
         });
       return { text: `saved for ${server?.name ?? ""}; deploy to apply` };
+    case "server.profile.port": {
+      if (!server) return { text: "" };
+      const key = profile === REALITY || (profile === XHTTP_REALITY && !server.profiles.includes(TLS)) ? "main" : profile;
+      const kept = (server.profilePorts ?? "").split(",").filter((item) => item && !item.startsWith(`${key}=`));
+      const usual = profiles(server.profiles).find((row) => row.name === profile)?.port;
+      const port = request.arguments[2];
+      wait(server, { profilePorts: [...kept, ...(Number(port) === usual ? [] : [`${key}=${port}`])].sort().join(",") });
+      return { text: `port of ${profile} on ${server.name}: ${port}\nport ${port}/${profile === HYSTERIA2 ? "udp" : "tcp"} is open on the server; open it also in the panel of the provider if there is a firewall` };
+    }
+    case "server.profile.obfuscation":
+      if (server) wait(server, { obfuscated: profile === "on" });
+      return { text: `obfuscation of hysteria2 on ${server?.name}: ${profile}` };
+    case "server.rotate-keys":
+      if (server) wait(server, {}, values.cancel !== "true");
+      return { text: values.cancel === "true" ? `${server?.name} keeps its present keys` : `new keys of ${server?.name} wait for its next deploy` };
     case "server.set-country":
       if (server) servers = servers.map((row) => row === server ? { ...row, country: /^[a-z]{2}$/i.test(profile) ? profile.toUpperCase() : "" } : row);
       return { text: "country saved" };
@@ -609,9 +655,13 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "deploy":
     case "server.init":
     case "server.ha-apply":
-      for (const target of plan.targets) delete waiting[target.id];
+      for (const target of plan.targets) {
+        delete waiting[target.id];
+        if (servers.find((row) => row.id === target.id)?.obfuscated) obfuscating.add(target.id);
+        else obfuscating.delete(target.id);
+      }
       servers = servers.map((row) => plan.targets.some((target) => target.id === row.id)
-        ? { ...row, deploy: "current", lastDeployAt: iso(Date.now()), subscription: "published", deployed: deployed(row.profiles) }
+        ? { ...row, deploy: "current", lastDeployAt: iso(Date.now()), subscription: "published", waitsFor: [], deployed: deployed(row.profiles, row.profilePorts) }
         : row);
       return { text: `${plan.targets.map((target) => target.name).join(", ")}: deployed, agent reaches the Xray API` };
     case "doctor":
@@ -632,7 +682,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
     case "server.profile.list":
       return {
         data: {
-          profiles: profiles(server?.profiles ?? []).map((row) => ({
+          profiles: profiles(server?.profiles ?? [], server?.profilePorts).map((row) => ({
             ...row, status: "recommended",
             enabled: !!server?.profiles.includes(row.name), primary: server?.primaryProfile === row.name,
           })),
@@ -643,7 +693,7 @@ function apply(request: ActionRequest, plan: Plan): Result {
         return {
           text: JSON.stringify({
             server: server?.name,
-            profiles: profiles(server?.profiles ?? []).filter((row) => server?.profiles.includes(row.name)).map((row, index) => ({
+            profiles: profiles(server?.profiles ?? [], server?.profilePorts).filter((row) => server?.profiles.includes(row.name)).map((row, index) => ({
               profile: row.name, label: row.label, port: row.port, network: row.network, checked: row.name !== PLAIN_XHTTP, success: true,
               ttfb_ms: 96 + index * 23, speed_mbps: row.name === HYSTERIA2 ? 211.4 : 164.2 - index * 38,
             })),
@@ -756,7 +806,7 @@ function answer(method: string, args: any[]): unknown {
     case "Servers": return { items: servers.map((row) => ({ ...row, profileOptions: options(row) })) };
     case "Users": return { items: people.map(user) };
     case "Groups": return groups();
-    case "ConnectionProfiles": return profiles(args[0]);
+    case "ConnectionProfiles": return profiles(args[0], args[1]);
     case "CheckUsers": return { items: people.map((person) => person.username) };
     case "DeskConfigure": checking = !!args[0]?.enabled; return snapshot();
     case "DeskSnapshot": return snapshot();

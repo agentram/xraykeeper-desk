@@ -150,6 +150,15 @@ export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile
   };
 }
 
+export type PendingChange = { kind: "port"; name: string; from: string; to: string } | { kind: "keys" } | { kind: "obfuscation"; on: boolean };
+/** Ports, keys and the obfuscation that wait for the next deploy. Methods turned on or off are not in it. */
+export function pendingChanges(server: Server, saved: CoreProfile[]): PendingChange[] {
+  const changes: PendingChange[] = profileEffect(runningProfiles(server), saved, server.profiles).moves.map((move) => ({ kind: "port", ...move }));
+  if (server.waitsFor?.includes("keys")) changes.push({ kind: "keys" });
+  if (server.waitsFor?.includes("obfuscation")) changes.push({ kind: "obfuscation", on: !!server.obfuscated });
+  return changes;
+}
+
 /** The profiles that a server runs; null when they are not known. */
 export function runningProfiles(server: Server): DeployedProfile[] | null {
   if (server.deploy === "never") return [];
@@ -213,6 +222,47 @@ export function isRelease(release: string, atLeast: string): boolean {
   return i < 0 || (a[i] ?? 0) > b[i];
 }
 
+// As in Core: above the ports of known services and below the range that Linux takes for outgoing connections.
+const [FIRST_RANDOM_PORT, LAST_RANDOM_PORT] = [10000, 32767];
+/** Ports of XrayKeeper itself, and the old common ports of the XHTTP methods. */
+const RESERVED_PORTS = [80, 10085, 13179, 13180, 15443];
+const USED_ON_SERVER = [80, 10085, 15443];
+
+/** A port that no method of the server has and that says nothing about what runs there. */
+export function randomPort(taken: number[], random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32): number {
+  for (;;) {
+    const port = FIRST_RANDOM_PORT + Math.floor(random() * (LAST_RANDOM_PORT - FIRST_RANDOM_PORT + 1));
+    if (!taken.includes(port) && !RESERVED_PORTS.includes(port)) return port;
+  }
+}
+
+/** The enabled methods on the port of this one, with itself: REALITY shares its port with XHTTP + REALITY. */
+export const sharedPort = (profile: CoreProfile, enabled: CoreProfile[]) => enabled.filter((row) => portOf(row) === portOf(profile));
+
+export type PortProblem = { kind: "number" | "same" | "used" } | { kind: "taken"; by: string };
+/** Why a method cannot move to this port; null when it can. */
+export function portProblem(text: string, profile: CoreProfile, enabled: CoreProfile[]): PortProblem | null {
+  const port = /^\d{1,5}$/.test(text.trim()) ? Number(text) : 0;
+  if (port < 1 || port > 65535) return { kind: "number" };
+  if (port === profile.port) return { kind: "same" };
+  if (profile.network === "tcp" && USED_ON_SERVER.includes(port)) return { kind: "used" };
+  const other = enabled.find((row) => row.port === port && row.network === profile.network);
+  return other ? { kind: "taken", by: other.name } : null;
+}
+
+/**
+ * Whether the port of a method can change. TLS needs 443 for its website and certificate. An entry server, the
+ * servers behind it and one that delivers subscriptions keep 443/tcp as well.
+ */
+export function canMovePort(server: Server, servers: Server[], state: MethodState): boolean {
+  const { name, port, network } = state.profile;
+  if (!state.enabled || server.role === "proxy" || name === TLS || name === XHTTP_TLS) return false;
+  const main = name === REALITY || (name === XHTTP_REALITY && !server.profiles.includes(TLS));
+  // One change moves both.
+  if (name === XHTTP_REALITY && server.profiles.includes(REALITY)) return false;
+  return !main || !(port === 443 && network === "tcp" && (server.delivery || isPoolBackend(server, servers)));
+}
+
 export interface PortNote {
   port: string;
   /** What the server knows about its own firewall. */
@@ -235,6 +285,7 @@ const knownNotes = [
   /^note: vless-xhttp-plain adds no transport encryption: /,
   /^note: (use the encrypted profile instead: |a proxy does not support )/,
   /^note: vless-xhttp-tls is off too, /,
+  /^note: XrayKeeper Tunnel does not know the obfuscation yet /,
 ];
 /** Warnings and notes of Core after it saved a change that the dialog did not say before. */
 export function profileWarnings(text: string | undefined): string[] {

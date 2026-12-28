@@ -20,7 +20,7 @@ export function actionGroup(action: Action): ActionGroup {
   if (id.startsWith("server.backend.") || id === "server.ha-apply") return "ha";
   if (["server.set-xray-version", "server.settings", "server.set-settings", "server.take-over"].includes(id)) return "maintenance";
   if (id === "server.certificate") return "connections";
-  if (id.startsWith("server.profile.") || id.startsWith("server.set-"))
+  if (id.startsWith("server.profile.") || id.startsWith("server.set-") || id === "server.rotate-keys")
     return "connections";
   if (
     id.startsWith("server.monitor.") ||

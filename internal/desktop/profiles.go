@@ -15,9 +15,9 @@ type Profile struct {
 	Certificate bool `json:"certificate"`
 }
 
-// Profiles returns every profile that Core knows, for a server with the enabled ones. It reads nothing
+// Profiles returns every profile that Core knows, for a server with the enabled ones and its own ports. It reads nothing
 // from the workspace, so the page can also ask about profiles that are not saved yet.
-func Profiles(enabled []string) []Profile {
+func Profiles(enabled []string, ports model.ProfilePorts) []Profile {
 	names := []string{}
 	for _, profile := range model.SupportedTransportProfiles() {
 		names = append(names, profile.Name)
@@ -27,7 +27,7 @@ func Profiles(enabled []string) []Profile {
 		profile, _ := model.LookupTransportProfile(name)
 		profiles = append(profiles, Profile{
 			Name: name, Label: profile.Label, Description: profile.Description, Apps: profile.Apps,
-			Port: model.TransportProfilePort(enabled, name), Network: profile.Network(),
+			Port: model.TransportProfilePort(enabled, ports, name), Network: profile.Network(),
 			Certificate: model.Server{PrimaryProfile: name, EnabledProfiles: name}.UsesCertificate(),
 		})
 	}

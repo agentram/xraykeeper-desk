@@ -20,6 +20,7 @@ import (
 	"xraykeeper/internal/app/dto"
 	"xraykeeper/internal/desktop"
 	"xraykeeper/internal/machine/protocol"
+	"xraykeeper/internal/model"
 	"xraykeeper/internal/util"
 )
 
@@ -173,9 +174,13 @@ func (s *DeskService) CheckUsers(ctx context.Context, serverID, cursor string) (
 	return w.CheckUsers(ctx, serverID, cursor)
 }
 
-// ConnectionProfiles lists the profiles of Core with their ports on a server with the enabled ones.
-func (s *DeskService) ConnectionProfiles(enabled []string) ([]desktop.Profile, error) {
-	return desktop.Profiles(enabled), nil
+// ConnectionProfiles lists the profiles of Core with their ports on a server with the enabled ones and its own ports.
+func (s *DeskService) ConnectionProfiles(enabled []string, ports string) ([]desktop.Profile, error) {
+	own := model.ProfilePorts(ports)
+	if err := own.Validate(); err != nil {
+		return nil, err
+	}
+	return desktop.Profiles(enabled, own), nil
 }
 
 func (s *DeskService) PlanUser(ctx context.Context, request dto.UserPlanRequest) (dto.UserPlan, error) {

@@ -1756,7 +1756,17 @@
   "description": "Enable a transport profile on a server",
   "mutation": true,
   "destructive": false,
-  "fields": [],
+  "fields": [
+   {
+    "name": "port",
+    "label": "Port for this profile, instead of the one that `server profile list` shows",
+    "type": "int",
+    "default": "0",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
   "arguments": [
    {
     "name": "server",
@@ -1797,6 +1807,81 @@
    {
     "name": "server",
     "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.profile.obfuscation",
+  "title": "Change obfuscation of Hysteria2",
+  "area": "servers",
+  "description": "Hide Hysteria2 behind a password (Salamander)",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "options": [
+     "on",
+     "off"
+    ],
+    "name": "on|off",
+    "label": "on|off",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.profile.port",
+  "title": "Change port of connection method",
+  "area": "servers",
+  "description": "Move a transport profile to another port",
+  "mutation": true,
+  "destructive": false,
+  "fields": [],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "options": [
+     "vless-reality-tcp-vision",
+     "vless-xhttp-plain",
+     "vless-tcp-tls-selfsni-web",
+     "vless-xhttp-vlessenc",
+     "vless-xhttp-reality",
+     "vless-xhttp-tls",
+     "hysteria2"
+    ],
+    "name": "profile",
+    "label": "profile",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   },
+   {
+    "name": "port",
+    "label": "port",
     "type": "string",
     "required": true,
     "secret": false,
@@ -1858,7 +1943,7 @@
    },
    {
     "name": "skip",
-    "label": "Parts to leave out, separated by commas: ssh,firewall,updates,swap,system",
+    "label": "Parts to leave out, separated by commas: ssh,firewall,updates,swap,system; or one setting of the system, for example greeting",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2007,6 +2092,43 @@
    {
     "name": "remote-path",
     "label": "Remote backup archive path",
+    "type": "string",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   }
+  ],
+  "arguments": [
+   {
+    "name": "server",
+    "label": "server",
+    "type": "string",
+    "required": true,
+    "secret": false,
+    "advanced": false
+   }
+  ]
+ },
+ {
+  "id": "server.rotate-keys",
+  "title": "Prepare new keys",
+  "area": "servers",
+  "description": "Prepare new keys for a server; the next deploy brings them",
+  "mutation": true,
+  "destructive": false,
+  "fields": [
+   {
+    "name": "cancel",
+    "label": "Take back new keys that were not deployed yet",
+    "type": "bool",
+    "default": "false",
+    "required": false,
+    "secret": false,
+    "advanced": true
+   },
+   {
+    "name": "same-as",
+    "label": "Take the REALITY key of this server, for a pool behind one entry server",
     "type": "string",
     "required": false,
     "secret": false,
@@ -2760,7 +2882,7 @@
    },
    {
     "name": "offline",
-    "label": "Do not ask GitHub for the newest XrayKeeper release",
+    "label": "Do not ask GitHub for the newest XrayKeeper and Xray releases",
     "type": "bool",
     "default": "false",
     "required": false,

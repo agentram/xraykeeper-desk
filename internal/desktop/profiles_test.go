@@ -20,7 +20,7 @@ func TestProfilesFollowCore(t *testing.T) {
 		t.Fatalf("no profile %s", name)
 		return Profile{}
 	}
-	profiles := Profiles([]string{model.TransportProfileRealityTCPVision})
+	profiles := Profiles([]string{model.TransportProfileRealityTCPVision}, "")
 	if len(profiles) != len(model.SupportedTransportProfiles()) || profiles[0].Name != model.TransportProfileRealityTCPVision {
 		t.Fatalf("profiles = %+v", profiles)
 	}
@@ -36,9 +36,16 @@ func TestProfilesFollowCore(t *testing.T) {
 		t.Errorf("REALITY = %+v", reality)
 	}
 	// The port of XHTTP + REALITY depends on the profile that holds 443/tcp.
-	beside := find(Profiles([]string{model.TransportProfileTLSSelfSNIWeb}), model.TransportProfileXHTTPReality)
+	beside := find(Profiles([]string{model.TransportProfileTLSSelfSNIWeb}, ""), model.TransportProfileXHTTPReality)
 	if alone := find(profiles, model.TransportProfileXHTTPReality); alone.Port != 443 || beside.Port != 8443 {
 		t.Errorf("ports = %d and %d", alone.Port, beside.Port)
+	}
+	own := Profiles([]string{model.TransportProfileRealityTCPVision}, "main=8443,vless-xhttp-vlessenc=23517")
+	if port := find(own, model.TransportProfileVLESSEncXHTTP).Port; port != 23517 {
+		t.Errorf("own port = %d", port)
+	}
+	if port := find(own, model.TransportProfileRealityTCPVision).Port; port != 8443 {
+		t.Errorf("own port of REALITY = %d", port)
 	}
 }
 

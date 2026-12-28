@@ -56,11 +56,11 @@ Open a server to see its **Connection methods**. Several can be on at once: when
 | --- | --- | --- | --- |
 | REALITY | 443/tcp | Start here | Nothing. It is the default. |
 | TLS | 443/tcp, instead of REALITY | REALITY is blocked | A domain and a certificate |
-| Encrypted XHTTP | 13180/tcp | Port 443 is blocked or slow | An open port |
+| Encrypted XHTTP | 13180/tcp, or a random one on a new server | Port 443 is blocked or slow | An open port |
 | XHTTP + REALITY | 443/tcp, or 8443/tcp next to TLS | REALITY connects but is slow or breaks | An open port when it is 8443 |
 | XHTTP + TLS | 443/tcp | TLS connects but is slow or breaks | TLS turned on |
 | Hysteria2 | 443/udp | The network is slow or loses data | A domain, a certificate and an open port |
-| Plain XHTTP | 13179/tcp | Nothing else works | An open port. The method itself does not encrypt. |
+| Plain XHTTP | 13179/tcp, or a random one on a new server | Nothing else works | An open port. The method itself does not encrypt. |
 
 To turn a method on or off, or to make it the default:
 
@@ -75,6 +75,14 @@ XHTTP + REALITY, XHTTP + TLS and Hysteria2 are new. After you turn on one of the
 Desk names the port to open. Open it in the firewall of the server and in the panel of the provider. Then send people a new link; apps with a subscription get the method by themselves. Plain XHTTP is not part of subscriptions, so it always needs a link of its own. XrayKeeper Tunnel for Android supports XHTTP + REALITY, XHTTP + TLS and Hysteria2 from 0.7.0.
 
 The default method cannot be turned off: make another one the default first. An entry server cannot use Encrypted XHTTP and Hysteria2.
+
+**Change port** moves a method to another port, for example when a network blocks the usual one. Desk suggests a random free port. It names the people whose subscription updates by itself and those who need a new link, because links with the former port stop working. TLS and XHTTP + TLS stay on 443, where the website and the certificate are. REALITY should stay there too: it looks like a website, and those are on 443. A server that delivers subscriptions, an entry server and the servers behind it keep 443/tcp.
+
+**Turn on obfuscation** hides Hysteria2 behind a password that is part of the links. Use it only where a network recognizes and blocks ordinary Hysteria2. XrayKeeper Tunnel cannot do it yet and connects with another method.
+
+**Replace keys** makes new keys for the server. Use it when a copy of the workspace or the server was in the hands of a stranger. All links for this server stop working with the deploy that follows; subscriptions update by themselves. The servers of an HA pool have the same key: replace it in a terminal, in the order that the [HA guide](https://github.com/agentram/xraykeeper/blob/main/docs/ha.md) of Core describes.
+
+These three wait for the deploy, and until then everything works as before. Afterwards XrayKeeper before 2.7.0 and older versions of Desk cannot open the workspace.
 
 **Which method works best from here?** checks all methods that are on, one after another, as the person you choose, and shows how much quota this person has left. It shows which work, the delay and the speed, the best first. It uses about 10 MB of this person's traffic for each method. The result is for the network of your computer.
 

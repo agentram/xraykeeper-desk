@@ -424,3 +424,50 @@ test("all methods are checked at once, and one that fails does not hide the othe
   await checks.scrollIntoViewIfNeeded();
   await shot(page, "method-checks");
 });
+
+test("a method moves to another port, and a deploy that fails brings the former port back", async ({ page }) => {
+  const sent = await answers(page, {
+    deploy: [failed(back("Backup fixture")), {}],
+  });
+  const dialog = await openServer(page);
+  const card = dialog.getByRole("listitem", { name: "REALITY", exact: true });
+  await expect(card.getByText(/^Port 443\/tcp · /)).toBeVisible();
+  await card.getByRole("button", { name: "Change port: REALITY" }).click();
+  const field = dialog.getByLabel("New port");
+  await expect(field).toHaveValue("8443");
+  await expect(dialog.getByText("It is better to stay on 443.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Links with REALITY stop working.")).toBeVisible();
+  await expect(dialog.getByText("XrayKeeper before 2.7.0 and older versions of Desk cannot open this workspace", { exact: false })).toBeVisible();
+  await field.fill("443");
+  await expect(dialog.getByRole("button", { name: "Change and apply" })).toBeDisabled();
+  await field.fill("8443");
+  await dialog.getByRole("button", { name: "Change and apply" }).click();
+  await expect(dialog.getByText("Backup fixture works again as before")).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Take the change back" }).click();
+  await expect(dialog.getByText("The change was taken back.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Back to the server" }).click();
+  await expect(card.getByText(/^Port 443\/tcp · /)).toBeVisible();
+  // The first plan only asks who needs a new link.
+  expect(sent).toEqual([`server.profile.port ${REALITY} 443`, `server.profile.port ${REALITY} 8443`, "deploy", `server.profile.port ${REALITY} 443`]);
+});
+
+test("new keys that wait are applied or taken back", async ({ page }) => {
+  let waits = false;
+  const sent = await answers(page, {
+    "server.rotate-keys": [{}, { text: "new keys wait" }, {}, {}], deploy: [{ state: "failed", code: "SSH_UNAVAILABLE" }],
+  }, (items) => items.map((item) => ({ ...item, ...(waits && { deploy: "pending", waitsFor: ["keys"] }) })));
+  const dialog = await openServer(page);
+  await dialog.getByRole("button", { name: "Replace keys" }).click();
+  await dialog.getByRole("button", { name: "Replace and apply" }).click();
+  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 30_000 });
+  waits = true;
+  await dialog.getByRole("button", { name: "Close" }).first().click();
+  await openServer(page);
+  await expect(dialog.getByText("Saved changes are not applied yet: new keys.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Show new keys" }).click();
+  await expect(dialog.getByText("New keys are saved already and wait for the server.", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Take the change back" }).click();
+  await expect(dialog.getByText("The change was taken back.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  expect(sent).toEqual(["server.rotate-keys", "server.rotate-keys", "deploy", "server.rotate-keys", "server.rotate-keys cancel"]);
+});

@@ -85,7 +85,7 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
   const release = note("WORKSPACE_RELEASE")?.release;
 
   const people = (row: AccessNote | undefined, text: string, more = "") => row && (
-    <li className="danger"><Names text={`${fill(text, { total: row.peopleTotal ?? 0 })}${more && ` ${more}`}`} names={row.people ?? []} total={row.peopleTotal} language={language} /></li>
+    <li className={row === ends ? "danger" : undefined}><Names text={`${fill(text, { total: row.peopleTotal ?? 0 })}${more && ` ${more}`}`} names={row.people ?? []} total={row.peopleTotal} language={language} /></li>
   );
   const words = {
     port: { title: fill(c.titlePort, { name: nameOf(detail) }), go: c.goPort, done: fill(c.donePort, { name: nameOf(detail), port: newPort }) },

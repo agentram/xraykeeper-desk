@@ -2,7 +2,7 @@
 
 ## 0.20.0
 
-Embeds Core 2.7.0 (`XRAYKEEPER_CORE_COMMIT` 57d9738). Update Desk and the command line on every computer: a workspace with a
+Embeds Core 2.7.0 (`XRAYKEEPER_CORE_COMMIT` 282d924). Update Desk and the command line on every computer: a workspace with a
 port, new keys or the obfuscation of 2.7.0 opens only in it or later.
 
 - **A port of its own for every method.** The page of a server shows the port of each method and a button **Change

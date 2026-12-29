@@ -70,6 +70,10 @@ function Note({ note, language }: { note: AccessNote; language: Language }) {
       return <div className="desk-alert warn"><Names text={c.effectOnAgain} names={people} total={note.peopleTotal} language={language} /></div>;
     case "SERVER_WAITS":
       return <div className="desk-alert"><Names text={c.serverWaits} names={servers} language={language} /></div>;
+    case "LINKS_UPDATE":
+      return <div className="desk-alert warn"><Names text={fill(c.linksUpdate, { total: note.peopleTotal ?? 0 })} names={people} total={note.peopleTotal} language={language} /></div>;
+    case "LINKS_END":
+      return <div className="desk-alert warn"><Names text={fill(c.linksEnd, { total: note.peopleTotal ?? 0 })} names={people} total={note.peopleTotal} language={language} /></div>;
     case "ADDRESS_ENDS":
       return <p className="desk-alert warn">{fill(newLinkCopy(language).ends, { phones: note.phones ?? 0, codes: note.codes ?? 0 })}</p>;
     default:

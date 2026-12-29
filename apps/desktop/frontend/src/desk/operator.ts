@@ -31,7 +31,7 @@ function previewValue(name: string, secret: boolean, value?: string) {
   return `<${name}>`;
 }
 
-const deployNeeded = new Set(["server.set-xray-version", "server.profile.enable", "server.profile.disable", "server.profile.switch"]);
+const deployNeeded = new Set(["server.set-xray-version", "server.profile.enable", "server.profile.disable", "server.profile.switch", "server.profile.port", "server.profile.obfuscation", "server.rotate-keys"]);
 export function requiresSeparateDeploy(action: string) {
   return deployNeeded.has(action);
 }

@@ -262,6 +262,21 @@ const operatorDescriptions: Record<string, [string, string, string]> = {
     "Меняет основной способ для новых ссылок в рабочем пространстве. Конфигурация на сервере применяется отдельным развёртыванием XrayKeeper.",
     "在工作区更改新链接的主连接方式。请另行部署 XrayKeeper 以应用服务器配置。",
   ],
+  "server.profile.port": [
+    "Saves another port for this method. The next deploy moves it, and links that people have for it stop working then.",
+    "Сохраняет другой порт для этого способа. Следующее развёртывание перенесёт его, и прежние ссылки с ним перестанут работать.",
+    "为此方式保存另一个端口。下次部署后生效，届时现有链接将失效。",
+  ],
+  "server.profile.obfuscation": [
+    "Hides Hysteria2 behind a password for networks that block it by its look, or takes the password away. Links with Hysteria2 change with the next deploy.",
+    "Прячет Hysteria2 за паролем для сетей, которые узнают и блокируют его, или убирает пароль. Ссылки с Hysteria2 изменятся со следующим развёртыванием.",
+    "用密码隐藏 Hysteria2，适用于能识别并封锁它的网络，或取消密码。下次部署后 Hysteria2 链接会改变。",
+  ],
+  "server.rotate-keys": [
+    "Makes new keys for the server. They wait for the next deploy, and after it the links that people have for this server stop working.",
+    "Создаёт новые ключи сервера. Они ждут следующего развёртывания, после него прежние ссылки на этот сервер перестанут работать.",
+    "为服务器生成新密钥，等待下次部署。部署后此服务器的现有链接将失效。",
+  ],
   "server.ha-apply": [
     "Applies the backend configuration first, then the entry server, and verifies the pool.",
     "Применяет конфигурацию серверов пула, затем входного сервера. В конце проверяет пул.",

@@ -56,7 +56,7 @@ export interface AccessNote {
   changed?: number;
   /** WORKSPACE_RELEASE */
   release?: string;
-  /** ACCESS_TURNED_ON: a hundred names at most. */
+  /** ACCESS_TURNED_ON, LINKS_UPDATE and LINKS_END: a hundred names at most. */
   people?: string[];
   peopleTotal?: number;
   /** SERVER_WAITS, NEW_LINK_WAITS and OPEN_CONNECTIONS */

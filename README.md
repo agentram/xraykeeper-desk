@@ -22,7 +22,7 @@
 
 *All screenshots show demo data.*
 
-Version **0.19.0**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
+Version **0.20.0**. [Install](#install) · [First steps](#first-steps) · [User guide](docs/desktop.md) · [All documentation](docs/README.md)
 
 ## What you need
 
@@ -51,7 +51,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 ## First steps
 
 1. **Add a server.** Open **Servers → Add server**. Enter a name, the address and how you log in, and select **Continue**. A password is used once, to install an SSH key, and is not saved.
-2. **Check the server key.** Compare the SSH fingerprint with the one in your provider's console, then select **Trust this key and install**. Desk checks the server, then installs Docker and the VPN.
+2. **Check the server key.** Compare the SSH fingerprint with the one in your provider's console, then select **Trust this key and install**. Desk checks the server, then installs Docker and the VPN, and can protect the server.
 3. **Create access.** Select **Create access for the first person**, or later **Users → Create and share**. Enter a name, choose a traffic limit and an end date, review and apply.
 4. **Share it.** Desk shows a QR code, a link and a ready invitation that you can copy. The person scans the code in a VPN app and connects: see the [client guide](https://github.com/agentram/xraykeeper/blob/main/docs/clients.md).
 
@@ -68,7 +68,7 @@ For Windows and Linux, see [installation](docs/install.md#build-from-source).
 - **Groups:** choose who can use which servers.
 - **Subscriptions:** one link that keeps a person's list of servers up to date.
 - **Checks:** tests real access to every server while Desk is open.
-- **Connection methods:** turn on a spare one for networks that block the first, and compare which works best.
+- **Connection methods:** turn on a spare one for networks that block the first, choose its port, and compare which works best.
 - **Servers:** updates, logs, restart, backup, restore and a move to a new address.
 - **Copy of your data:** one encrypted file, made by itself while Desk is open, and restored on a new computer.
 - **High availability:** one entry address in front of several servers.
@@ -87,12 +87,13 @@ flowchart LR
 ```
 
 - [XrayKeeper Core](https://github.com/agentram/xraykeeper): the command line and the server software. Desk contains it, and both use the same saved servers and users.
-- XrayKeeper Tunnel for Android and iPhone: phone app for your users, [with a demo](https://agentram.github.io/xraykeeper/demo/#phones).
+- [XrayKeeper Tunnel for Android](https://github.com/agentram/xraykeeper-android): phone app for your users, [with a demo](https://agentram.github.io/xraykeeper/demo/#phones). The app for iPhone is [source code](https://github.com/agentram/xraykeeper-ios) only.
+- [Packages](https://github.com/agentram/homebrew-tap) for Homebrew and Scoop, and the [website](https://agentram.github.io/xraykeeper/).
 
 ## Help
 
 - [Troubleshooting](docs/troubleshooting.md)
-- [Questions](https://github.com/agentram/xraykeeper/discussions) and [bug reports](https://github.com/agentram/xraykeeper-desk/issues). Remove addresses, names, links and QR codes first.
+- The project is new. If something does not work, tell us your system, the version and what happened: [bug reports](https://github.com/agentram/xraykeeper-desk/issues), or [questions](https://github.com/agentram/xraykeeper/discussions). Remove addresses, names, links and QR codes first.
 - [Security problems](SECURITY.md): report them privately.
 - [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md)
 

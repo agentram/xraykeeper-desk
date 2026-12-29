@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS,
-  asksForDeploy, changedServers, isBlocked, isRelease, methodStates, portNotes, profileChecks, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange,
+  asksForDeploy, canMovePort, changedServers, isBlocked, isRelease, methodStates, pendingChanges, portNotes, portProblem, randomPort, profileChecks, profileEffect, profilesAfter, profileWarnings, runningProfiles, undoSteps, withoutChange,
 } from "./profileModel.ts";
 import type { CoreProfile, MethodAction } from "./profileModel.ts";
 import type { ProfileOption, ProfileReason, Server } from "../api";
@@ -111,6 +111,16 @@ test("the effect is about what the server runs, not about what is saved", () => 
   assert.deepEqual([unknown, runs(undefined), profileEffect(unknown, core([REALITY]), [REALITY]).known], [null, null, false]);
   assert.deepEqual(runs({ known: false, profiles: [] }, "never"), []);
   assert.deepEqual(profileEffect([hysteria], core([HYSTERIA2, TLS]), [HYSTERIA2, TLS]).keeps, [HYSTERIA2]);
+});
+
+test("keys and obfuscation that wait end links with the next deploy", () => {
+  const runs = core([REALITY, HYSTERIA2]).filter((row) => [REALITY, HYSTERIA2].includes(row.name));
+  const all = [REALITY, HYSTERIA2];
+  const { keeps, stops } = profileEffect(runs, core(all), all, ["keys"]);
+  assert.deepEqual([keeps, stops.sort()], [[], [HYSTERIA2, REALITY].sort()]);
+  const hidden = profileEffect(runs, core(all), all, ["obfuscation"]);
+  assert.deepEqual([hidden.keeps, hidden.stops], [[REALITY], [HYSTERIA2]]);
+  assert.deepEqual(profileEffect(runs, core(all), all, ["ports"]).stops, []);
 });
 
 test("a change can be taken back to the same profiles", () => {
@@ -249,4 +259,48 @@ test("the page reads the answers of Core", () => {
   ]);
   assert.deepEqual([checks[0].label, checks[0].port, checks[0].network, checks[0].ttfb_ms, checks[0].speed_mbps], ["Hysteria2", 443, "udp", 80, 85.2]);
   assert.equal(checks[2].error_code, "timeout");
+});
+
+test("a random port is high, free and not one that XrayKeeper is known for", () => {
+  const values = [9999, 10000, 13180, 20000, 32767];
+  const next = () => values.shift()!;
+  assert.equal(randomPort([], next), 10000);
+  assert.equal(randomPort([20000], next), 32767);
+  for (let n = 0; n < 200; n++) {
+    const port = randomPort([443]);
+    assert.ok(port >= 10000 && port <= 32767 && ![10085, 13179, 13180, 15443].includes(port), String(port));
+  }
+});
+
+test("a port is checked before it is saved", () => {
+  const rows = core([REALITY, ENCRYPTED_XHTTP, HYSTERIA2]).filter((row) => [REALITY, ENCRYPTED_XHTTP, HYSTERIA2].includes(row.name));
+  const problem = (text: string, name = ENCRYPTED_XHTTP) => portProblem(text, rows.find((row) => row.name === name)!, rows);
+  for (const text of ["", "0", "65536", "abc", "80.5", "-1"]) assert.deepEqual(problem(text), { kind: "number" }, text);
+  assert.deepEqual(problem("13180"), { kind: "same" });
+  assert.deepEqual(problem("10085"), { kind: "used" });
+  assert.deepEqual(problem("443"), { kind: "taken", by: REALITY });
+  assert.equal(problem(" 24817 "), null);
+  // UDP has ports of its own.
+  assert.equal(problem("13180", HYSTERIA2), null);
+});
+
+test("the port of a method can change where nothing needs 443", () => {
+  const entry = server({ id: "9", name: "entry", role: "proxy", backends: [{ serverId: "1", enabled: true, priority: 1 }] });
+  const movable = (item: Server, all = [item]) => methodStates(item, core(item.profiles)).filter((state) => canMovePort(item, all, state)).map((state) => state.profile.name);
+  assert.deepEqual(movable(server({ profiles: [REALITY, XHTTP_REALITY, ENCRYPTED_XHTTP] })), [REALITY, ENCRYPTED_XHTTP]);
+  assert.deepEqual(movable(server({ profiles: [TLS, XHTTP_REALITY, XHTTP_TLS, HYSTERIA2], primaryProfile: TLS })), [XHTTP_REALITY, HYSTERIA2]);
+  const backend = server({ profiles: [REALITY, ENCRYPTED_XHTTP] });
+  assert.deepEqual(movable(backend, [backend, entry]), [ENCRYPTED_XHTTP]);
+  assert.deepEqual(movable(server({ profiles: [REALITY, ENCRYPTED_XHTTP], delivery: true })), [ENCRYPTED_XHTTP]);
+  assert.deepEqual(movable(entry), []);
+});
+
+test("the server card names what waits for the next deploy", () => {
+  const saved = core([REALITY, ENCRYPTED_XHTTP, HYSTERIA2]).map((row) => (row.name === ENCRYPTED_XHTTP ? { ...row, port: 24817 } : row));
+  const running = [{ name: REALITY, port: 443, network: "tcp" }, { name: ENCRYPTED_XHTTP, port: 13180, network: "tcp" }];
+  const item = server({ profiles: [REALITY, ENCRYPTED_XHTTP], deploy: "pending", deployed: { known: true, profiles: running }, waitsFor: ["ports", "keys", "obfuscation"], obfuscated: true });
+  assert.deepEqual(pendingChanges(item, saved), [
+    { kind: "port", name: ENCRYPTED_XHTTP, from: "13180/tcp", to: "24817/tcp" }, { kind: "keys" }, { kind: "obfuscation", on: true },
+  ]);
+  assert.deepEqual(pendingChanges(server({ deploy: "current", deployed: { known: true, profiles: running } }), core([REALITY])), []);
 });

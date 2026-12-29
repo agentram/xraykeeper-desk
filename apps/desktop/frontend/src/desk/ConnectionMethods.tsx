@@ -4,8 +4,8 @@ import type { Language } from "./strings";
 import { fill, methodsCopy, profileName, reasonText, serversCopy, serverTasksCopy } from "./strings";
 import { bytes } from "./model";
 import { profileUsage } from "./overviewModel";
-import { ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, isBlocked, methodStates, portOf, runningProfiles } from "./profileModel";
-import type { CoreProfile, MethodAction, MethodState } from "./profileModel";
+import { ENCRYPTED_XHTTP, HYSTERIA2, PLAIN_XHTTP, REALITY, TLS, XHTTP_REALITY, XHTTP_TLS, canMovePort, isBlocked, isPoolBackend, methodStates, pendingChanges, portOf, runningProfiles } from "./profileModel";
+import type { CoreProfile, MethodAction, MethodState, PendingChange } from "./profileModel";
 import { cardAction } from "./serversModel";
 import { useProfiles } from "./useProfiles";
 
@@ -39,12 +39,14 @@ export function ConnectionMethods({
 }) {
   const c = methodsCopy(language);
   const sc = serversCopy(language);
-  const { profiles, failed } = useProfiles(server.profiles);
+  const { profiles, failed } = useProfiles(server.profiles, server.profilePorts);
   // What people use now comes first.
   const states = methodStates(server, profiles ?? [])
     .sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.enabled) - Number(a.enabled));
   // Without a way to know what the server runs, only a deploy makes it sure.
-  const unknown = runningProfiles(server) === null;
+  const running = runningProfiles(server);
+  const unknown = running === null;
+  const pending = profiles ? pendingChanges(server, profiles) : [];
   const apply = cardAction(unknown ? { ...server, deploy: "pending" } : server, servers);
   const usage = profileUsage([server], snapshot)?.rows ?? [];
   const label = (action: MethodAction) =>
@@ -64,15 +66,31 @@ export function ConnectionMethods({
       return ["server.certificate", serverTasksCopy(language).certificateOffer];
     return null;
   }
+  const methodName = (name: string) => states.filter((state) => state.profile.name === name).map((state) => nameOf(state.profile))[0] ?? name;
+  const pendingText = (change: PendingChange) =>
+    change.kind === "keys" ? c.pendingKeys
+    : change.kind === "obfuscation" ? (change.on ? c.pendingObfuscationOn : c.pendingObfuscationOff)
+    : fill(c.pendingPort, { name: methodName(change.name), from: change.from, to: change.to });
+  /** The port in use, and the one after the next deploy when that is another one. */
+  function portText(state: MethodState) {
+    const next = portOf(state.profile);
+    const now = running?.find((row) => row.name === state.profile.name);
+    return state.enabled && now && portOf(now) !== next ? fill(c.portNext, { port: portOf(now), next }) : fill(c.port, { port: next });
+  }
+  const newKeysWait = server.waitsFor?.includes("keys");
+  const obfuscationText = server.waitsFor?.includes("obfuscation")
+    ? (server.obfuscated ? c.obfuscationWaitsOn : c.obfuscationWaitsOff)
+    : server.obfuscated ? c.obfuscationOn : c.obfuscationOff;
   return (
+    <>
     <section className="desk-methods" aria-labelledby="desk-methods-title">
       <div className="desk-section-heading">
         <h3 id="desk-methods-title">{c.title}</h3>
         <small>{c.hint}</small>
       </div>
-      {(unknown || server.deploy === "pending") && (
+      {(unknown || ["pending", "unknown"].includes(server.deploy ?? "")) && (
         <div className="desk-alert desk-methods-pending" role="status">
-          <p>{unknown ? c.unknownRuns : c.pending}</p>
+          <p>{unknown || server.deploy === "unknown" ? c.unknownRuns : pending.length ? fill(c.pendingList, { changes: pending.map(pendingText).join(", ") }) : c.pending}</p>
           {apply?.id && canChoose(apply.id) && (
             <button className="button primary" onClick={() => onChoose(apply.id!, { server: apply.target })}>
               {apply.via?.kind === "through"
@@ -94,6 +112,8 @@ export function ConnectionMethods({
           const used = usage.find((row) => row.profile === profile.name);
           const missing = help(state);
           const actions = state.actions.filter((action) => canChoose(action.action));
+          const moves = canChoose("server.profile.port") && canMovePort(server, servers, state);
+          const obfuscates = profile.name === HYSTERIA2 && state.enabled && canChoose("server.profile.obfuscation");
           return (
             <li key={profile.name} className={`desk-method ${state.enabled ? "on" : "off"}`} aria-label={name}>
               <div className="desk-method-head">
@@ -104,8 +124,9 @@ export function ConnectionMethods({
               </div>
               <p>{texts ? c[texts[0]] : profile.description}</p>
               <p>
-                {fill(c.port, { port: portOf(profile) })} · {fill(c.apps, { apps: texts ? c[texts[1]] : profile.apps })}
+                {portText(state)} · {fill(c.apps, { apps: texts ? c[texts[1]] : profile.apps })}
               </p>
+              {obfuscates && <p>{obfuscationText}</p>}
               {state.enabled && used && (
                 <p>{fill(c.traffic, { today: bytes(used.today), total: bytes(used.total) })}</p>
               )}
@@ -119,11 +140,21 @@ export function ConnectionMethods({
                   {fill(c[note], { port: portOf(profile) })}
                 </p>
               ))}
-              {(actions.length > 0 || (missing && canChoose(missing[0]))) && (
+              {(actions.length > 0 || moves || obfuscates || (missing && canChoose(missing[0]))) && (
                 <div className="desk-method-actions">
                   {missing && canChoose(missing[0]) && (
                     <button className="button" onClick={() => onChoose(missing[0], { server: server.name })}>
                       {missing[1]}
+                    </button>
+                  )}
+                  {moves && (
+                    <button className="button" aria-label={`${c.changePort}: ${name}`} onClick={() => onChoose("server.profile.port", { server: server.name, profile: profile.name })}>
+                      {c.changePort}
+                    </button>
+                  )}
+                  {obfuscates && (
+                    <button className="button" onClick={() => onChoose("server.profile.obfuscation", { server: server.name, "on|off": server.obfuscated ? "off" : "on" })}>
+                      {server.obfuscated ? c.unobfuscate : c.obfuscate}
                     </button>
                   )}
                   {actions.map((action) => (
@@ -143,5 +174,22 @@ export function ConnectionMethods({
         })}
       </ul>
     </section>
+    {canChoose("server.rotate-keys") && server.deploy !== "never" && (
+      <section className="desk-methods" aria-labelledby="desk-keys-title">
+        <div className="desk-section-heading">
+          <h3 id="desk-keys-title">{c.keysTitle}</h3>
+          <small>{c.keysHint}</small>
+        </div>
+        {isPoolBackend(server, servers) ? <p>{c.keysPool}</p> : (
+          <>
+            {newKeysWait && <p>{c.keysWaiting}</p>}
+            <div className="desk-method-actions">
+              <button className="button" onClick={() => onChoose("server.rotate-keys", { server: server.name })}>{newKeysWait ? c.keysShow : c.keysReplace}</button>
+            </div>
+          </>
+        )}
+      </section>
+    )}
+    </>
   );
 }

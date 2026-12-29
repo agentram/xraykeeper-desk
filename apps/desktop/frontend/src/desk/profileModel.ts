@@ -133,14 +133,17 @@ export interface ProfileEffect {
 }
 
 /** What a deploy does to people: from the profiles that the server runs to the ones that are saved for it. */
-export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile[], will: string[]): ProfileEffect {
+export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile[], will: string[], waitsFor: Server["waitsFor"] = []): ProfileEffect {
   const old = new Map((runs ?? []).map((profile) => [profile.name, portOf(profile)]));
   const next = saved.filter((profile) => will.includes(profile.name));
   const used = new Set(["443/tcp", ...old.values()]);
+  const same = next.filter((profile) => old.get(profile.name) === portOf(profile)).map((profile) => profile.name);
+  // New keys that wait come with the same deploy and end every link, and the obfuscation those with Hysteria2.
+  const ends = (name: string) => waitsFor.includes("keys") || (name === HYSTERIA2 && waitsFor.includes("obfuscation"));
   return {
     known: runs !== null,
-    keeps: next.filter((profile) => old.get(profile.name) === portOf(profile)).map((profile) => profile.name),
-    stops: [...old.keys()].filter((name) => !will.includes(name)),
+    keeps: same.filter((name) => !ends(name)),
+    stops: [...[...old.keys()].filter((name) => !will.includes(name)), ...same.filter(ends)],
     moves: next.flatMap((profile) => {
       const from = old.get(profile.name);
       return from && from !== portOf(profile) ? [{ name: profile.name, from, to: portOf(profile) }] : [];
@@ -150,10 +153,26 @@ export function profileEffect(runs: DeployedProfile[] | null, saved: CoreProfile
   };
 }
 
+export type PendingChange = { kind: "port"; name: string; from: string; to: string } | { kind: "keys" } | { kind: "obfuscation"; on: boolean };
+/** Ports, keys and the obfuscation that wait for the next deploy. Methods turned on or off are not in it. */
+export function pendingChanges(server: Server, saved: CoreProfile[]): PendingChange[] {
+  const changes: PendingChange[] = profileEffect(runningProfiles(server), saved, server.profiles).moves.map((move) => ({ kind: "port", ...move }));
+  if (server.waitsFor?.includes("keys")) changes.push({ kind: "keys" });
+  if (server.waitsFor?.includes("obfuscation")) changes.push({ kind: "obfuscation", on: !!server.obfuscated });
+  return changes;
+}
+
 /** The profiles that a server runs; null when they are not known. */
 export function runningProfiles(server: Server): DeployedProfile[] | null {
   if (server.deploy === "never") return [];
   return server.deployed?.known ? server.deployed.profiles : null;
+}
+
+/** The saved profiles without the ports that wait: applying a pool leaves those on the present ones. */
+export function withoutWaitingPorts(server: Server, saved: CoreProfile[]): CoreProfile[] {
+  if (!server.waitsFor?.includes("ports")) return saved;
+  const running = runningProfiles(server);
+  return saved.map((profile) => ({ ...profile, port: running?.find((row) => row.name === profile.name)?.port ?? profile.port }));
 }
 
 export interface ProfileSet {
@@ -213,6 +232,51 @@ export function isRelease(release: string, atLeast: string): boolean {
   return i < 0 || (a[i] ?? 0) > b[i];
 }
 
+// As in Core: above the ports of known services and below the range that Linux takes for outgoing connections.
+const [FIRST_RANDOM_PORT, LAST_RANDOM_PORT] = [10000, 32767];
+/** Ports of XrayKeeper itself, and the old common ports of the XHTTP methods. */
+const USED_ON_SERVER = [80, 8444, 8445, 10085, 15443];
+const RESERVED_PORTS = [...USED_ON_SERVER, 13179, 13180];
+
+/** A port that no method of the server has and that says nothing about what runs there. */
+export function randomPort(taken: number[], random = () => crypto.getRandomValues(new Uint16Array(1))[0] % 32768): number {
+  // Every number up to the last port comes equally often; the ones that do not fit are drawn again.
+  for (;;) {
+    const port = random();
+    if (port >= FIRST_RANDOM_PORT && port <= LAST_RANDOM_PORT && !taken.includes(port) && !RESERVED_PORTS.includes(port)) return port;
+  }
+}
+
+/** The enabled methods on the port of this one, with itself: REALITY shares its port with XHTTP + REALITY. */
+export const sharedPort = (profile: CoreProfile, enabled: CoreProfile[]) => enabled.filter((row) => portOf(row) === portOf(profile));
+
+export type PortProblem = { kind: "number" | "same" | "used" } | { kind: "taken"; by: string };
+/** Why a method cannot move to this port; null when it can. */
+export function portProblem(text: string, profile: CoreProfile, enabled: CoreProfile[]): PortProblem | null {
+  const port = /^\d{1,5}$/.test(text.trim()) ? Number(text) : 0;
+  if (port < 1 || port > 65535) return { kind: "number" };
+  if (port === profile.port) return { kind: "same" };
+  if (profile.network === "tcp" && USED_ON_SERVER.includes(port)) return { kind: "used" };
+  const other = enabled.find((row) => row.port === port && row.network === profile.network);
+  return other ? { kind: "taken", by: other.name } : null;
+}
+
+/**
+ * Whether the port of a method can change. TLS needs 443 for its website and certificate. An entry server, the
+ * servers behind it and one that delivers subscriptions keep 443/tcp as well.
+ */
+export function canMovePort(server: Server, servers: Server[], state: MethodState): boolean {
+  const { name, port, network } = state.profile;
+  if (!state.enabled || server.role === "proxy" || name === TLS || name === XHTTP_TLS) return false;
+  const main = isMainPort(server, name);
+  // One change moves both.
+  if (name === XHTTP_REALITY && server.profiles.includes(REALITY)) return false;
+  return !main || !(port === 443 && network === "tcp" && (server.delivery || isPoolBackend(server, servers)));
+}
+
+/** Whether a method has the port on which websites are: REALITY, and XHTTP + REALITY without TLS next to it. */
+export const isMainPort = (server: Server, name: string) => name === REALITY || (name === XHTTP_REALITY && !server.profiles.includes(TLS));
+
 export interface PortNote {
   port: string;
   /** What the server knows about its own firewall. */
@@ -235,6 +299,7 @@ const knownNotes = [
   /^note: vless-xhttp-plain adds no transport encryption: /,
   /^note: (use the encrypted profile instead: |a proxy does not support )/,
   /^note: vless-xhttp-tls is off too, /,
+  /^note: XrayKeeper Tunnel reads the obfuscation since /,
 ];
 /** Warnings and notes of Core after it saved a change that the dialog did not say before. */
 export function profileWarnings(text: string | undefined): string[] {

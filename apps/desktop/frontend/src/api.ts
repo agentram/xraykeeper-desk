@@ -1,5 +1,5 @@
 import type { CoreProfile } from './desk/profileModel';
-export interface Server { proxyPreset?: string; backends?: {serverId: string; enabled: boolean; priority: number}[]; id: string; name: string; role: string; country?: string; enabled: boolean; primaryProfile: string; profiles: string[]; xrayVersion: string; runtime: string; hasDomain?: boolean; delivery?: boolean; subscription?: SubscriptionState; deploy?: DeployState; lastDeployAt?: string; deployed?: DeployedProfiles; profileOptions?: ProfileOption[] }
+export interface Server { proxyPreset?: string; backends?: {serverId: string; enabled: boolean; priority: number}[]; id: string; name: string; role: string; country?: string; enabled: boolean; primaryProfile: string; profiles: string[]; xrayVersion: string; runtime: string; hasDomain?: boolean; delivery?: boolean; subscription?: SubscriptionState; deploy?: DeployState; lastDeployAt?: string; deployed?: DeployedProfiles; profileOptions?: ProfileOption[]; /** Ports of the next deploy that differ from the usual ones, as Core writes them. */ profilePorts?: string; /** Hysteria2 is behind a password after the next deploy. */ obfuscated?: boolean; /** What is saved for the next deploy (Core 2.7.0+). */ waitsFor?: ('ports' | 'keys' | 'obfuscation')[] }
 /** What the server runs since its last deploy; the profiles of a server are what the next one brings. */
 export interface DeployedProfiles { known: boolean; primaryProfile?: string; profiles: DeployedProfile[] }
 export interface DeployedProfile { name: string; port: number; network: string }
@@ -28,7 +28,7 @@ export const backend = {
   servers: (cursor = '') => invoke<ServerPage>('Servers', cursor),
   users: (cursor = '') => invoke<UserPage>('Users', cursor),
   groups: () => invoke<Group[] | null>('Groups'),
-  connectionProfiles: (enabled: string[]) => invoke<CoreProfile[]>('ConnectionProfiles', enabled),
+  connectionProfiles: (enabled: string[], ports = '') => invoke<CoreProfile[]>('ConnectionProfiles', enabled, ports),
   checkUsers: (serverId: string, cursor = '') => invoke<CheckUserPage>('CheckUsers', serverId, cursor),
 };
 
@@ -43,3 +43,14 @@ export const observerBackend={
  install:(engine:string)=>invoke<ObservationJob>('IntegrationInstall',engine),
 };
 export function emptyObserver():ObserverSnapshot{return {running:false,owner:'stopped',sessionId:'',policies:[],tools:[],jobs:[],latest:[],history:[],retainedSamples:0,historyLimit:5000};}
+
+/** The server as it is saved now; the list of a page can be older. */
+export async function savedServer(name: string): Promise<Server> {
+  for (let cursor = ''; ;) {
+    const page = await backend.servers(cursor);
+    const found = page.items.find((item) => item.name === name);
+    if (found) return found;
+    if (!page.nextCursor) throw new Error('SERVER_NOT_FOUND');
+    cursor = page.nextCursor;
+  }
+}

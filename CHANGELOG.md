@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.20.0
+
+Embeds Core 2.7.0 (`XRAYKEEPER_CORE_COMMIT` 95ec9d4). Update Desk and the command line on every computer: a workspace with a
+port, new keys or the obfuscation of 2.7.0 opens only in it or later.
+
+- **A port of its own for every method.** The page of a server shows the port of each method and a button **Change
+  port**. Desk suggests a random free port, says which links stop and names the people whose subscription updates by
+  itself and those who need a new link. TLS stays on 443 because of its website and certificate; for REALITY Desk
+  explains why 443 is better.
+- **New keys for a server.** **Replace keys** is for a copy of the workspace or a server that got into other hands.
+  The keys come with the deploy that follows; until then everything works as before, and the change can be taken back.
+- **Obfuscation of Hysteria2** can be turned on for networks that recognize and block it.
+- The page of a server names what waits for the next deploy: ports, keys and the obfuscation.
+- **The icon on macOS** has the size, the corners and the light of the other icons in the Dock.
+
 ## 0.19.0
 
 Embeds Core 2.6.0 (`XRAYKEEPER_CORE_COMMIT` e475b69). Update Desk and the command line on every computer: a server that

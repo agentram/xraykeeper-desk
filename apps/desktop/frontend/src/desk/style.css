@@ -291,6 +291,9 @@ h4 {
   border-radius: 50%;
   background: var(--secondary);
 }
+.desk-tool-status .status-dot {
+  margin-right: 10px;
+}
 .status-dot.ok {
   background: var(--green);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 10%, transparent);

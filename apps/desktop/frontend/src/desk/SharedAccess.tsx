@@ -1,6 +1,7 @@
 import { useState } from "react";
+import type { Server } from "../api";
 import type { Result } from "./api";
-import { messages } from "./strings";
+import { fill, messages, methodsCopy } from "./strings";
 import type { Language } from "./strings";
 
 /** A button that says when the text is in the clipboard. */
@@ -17,10 +18,15 @@ export function CopyButton({ text, label, language, primary = false }: { text: s
 }
 
 /** The QR code and the link or the code that gives access. */
-export function SharedAccess({ result, language }: { result: Result | null; language: Language }) {
+export function SharedAccess({ result, servers, language }: { result: Result | null; /** The servers that the access can be for. */ servers: Server[]; language: Language }) {
   const t = messages(language);
+  // After a deploy that did not end well, or a restore, the server and a link can have different keys or ports.
+  const uncertain = servers.filter((server) => server.enabled && server.deploy === "unknown").map((server) => server.name);
   return (
     <>
+      {(result?.qrData || result?.content) && uncertain.length > 0 && (
+        <p className="desk-alert warn" role="status">{fill(methodsCopy(language).linkUncertain, { names: uncertain.join(", ") })}</p>
+      )}
       {result?.qrData && <img className="desk-qr" src={result.qrData} alt={t.qr} />}
       {result?.content && (
         <>

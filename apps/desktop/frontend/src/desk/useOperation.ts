@@ -22,6 +22,8 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
   const shown = usePanelJobs(panel);
   const { asked, confirm } = useAccessQuestion();
   const alive = useRef(true);
+  /** Set at once, while `busy` reaches the buttons with the next picture: a second click must not start it again. */
+  const working = useRef(false);
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -41,9 +43,19 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
   const start = (plan: Plan, key: string) => follow(() => desk.start(plan, key));
   /** Goes on with a job. When that is refused, the job and its steps stay, so it can be tried again. */
   const resume = (id: string) => follow(() => desk.resume(id), true);
-  async function follow(begin: () => Promise<Job>, keepsJob = false): Promise<Result | null> {
+  function begun() {
+    if (working.current) return false;
+    working.current = true;
     setBusy(true);
     setError(null);
+    return true;
+  }
+  function finished() {
+    working.current = false;
+    if (alive.current) setBusy(false);
+  }
+  async function follow(begin: () => Promise<Job>, keepsJob = false): Promise<Result | null> {
+    if (!begun()) return null;
     if (!keepsJob) setJob(null);
     try {
       const started = await begin();
@@ -72,20 +84,19 @@ export function useOperation(panel: PanelHost | undefined, onStarted: (job?: Job
       if (alive.current) setError(failure);
       return null;
     } finally {
-      if (alive.current) setBusy(false);
+      finished();
     }
   }
   /** A question between two operations: the dialog stays busy, and a failure is shown the same way. */
   async function read<T>(ask: () => Promise<T>): Promise<T | null> {
-    setBusy(true);
-    setError(null);
+    if (!begun()) return null;
     try {
       return await ask();
     } catch (failure) {
       if (alive.current) setError(failure);
       return null;
     } finally {
-      if (alive.current) setBusy(false);
+      finished();
     }
   }
   return { run, start, resume, read, forget: () => setJob(null), job, busy, error, setError, asked };

@@ -600,7 +600,7 @@ export function ActionDialog({
   const addressUnknown = action.id === "user.subscription.issue" && diagnosticCode(error) === "LINK_NOT_SAVED";
   const share = (
     <>
-      <SharedAccess result={result} language={language} />
+      <SharedAccess result={result} servers={servers.filter((server) => !values.server || server.name === values.server)} language={language} />
       {result?.content && <Invitation content={result.content} language={language} />}
     </>
   );

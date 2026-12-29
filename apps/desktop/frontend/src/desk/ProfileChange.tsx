@@ -5,7 +5,7 @@ import { AppliedChange, applyText, wayToApply } from "./AppliedChange";
 import { PLAIN_XHTTP, isBlocked, isRelease, methodStates, portOf, profileEffect, profilesAfter, runningProfiles, undoSteps, withoutChange, withoutWaitingPorts } from "./profileModel";
 import type { MethodAction } from "./profileModel";
 import type { ServerTaskProps } from "./ServerSettings";
-import { fill, methodsCopy, peopleCopy, profileName, reasonText } from "./strings";
+import { errorMessage, fill, methodsCopy, peopleCopy, profileName, reasonText } from "./strings";
 import { usePlanNotes } from "./usePlanNotes";
 import { useProfileLists, useProfiles } from "./useProfiles";
 
@@ -29,9 +29,11 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
   const label = profileName(profile) === profile ? state?.profile.label ?? profile : profileName(profile);
   const nameOf = (id: string) => before.profiles?.find((row) => row.name === id && profileName(id) === id)?.label ?? profileName(id);
   const { deploys, targets } = wayToApply(server, servers);
-  const effect = server && action && after.current ? profileEffect(runningProfiles(server), after.profiles![0], will, server.waitsFor) : null;
+  // Applying a pool leaves these waiting.
+  const waitsFor = deploys === "server.ha-apply" ? [] : server?.waitsFor ?? [];
+  const effect = server && action && after.current ? profileEffect(runningProfiles(server), after.profiles![0], will, waitsFor) : null;
   // New keys and other settings that wait come with the same deploy, and Core names the people.
-  const { notes } = usePlanNotes(server?.waitsFor?.length ? { action: "deploy", values: {}, arguments: [name] } : null);
+  const { notes, error } = usePlanNotes(waitsFor.length ? { action: "deploy", values: {}, arguments: [name] } : null);
   // The same deploy brings the saved methods to the other servers of the pool.
   const others = !deploys ? [] : servers.filter((item) => item.name !== name && targets.includes(item.name) && item.deploy !== "current");
   const othersSaved = useProfileLists(others.map((item) => ({ enabled: item.profiles, ports: item.profilePorts })));
@@ -65,7 +67,8 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
       go={action?.kind === "disable" ? c.goDisable : action?.kind === "makePrimary" ? c.goPrimary : c.goEnable}
       done={fill(action?.kind === "disable" ? c.doneDisable : action?.kind === "makePrimary" ? c.donePrimary : c.doneEnable, { name: label })}
       request={action ? { action: action.action, values: {}, arguments: [name, profile] } : null}
-      ready={!!effect && othersSaved.current}
+      ready={!!effect && othersSaved.current && (!waitsFor.length || notes !== null)}
+      comesToo={waitsFor.length > 0}
       restore={restore}
       certificate={state?.notes.includes("needsCertificate") ? { missing: fill(c.noCertificate, { name: label }) } : undefined}
       portOwner={(port) => nameOf(after.profiles?.[0].find((row) => will.includes(row.name) && portOf(row) === port)?.name ?? profile)}
@@ -76,13 +79,14 @@ export function ProfileChange({ language, servers, server: name = "", profile = 
       }
     >
       {(before.failed || after.failed || othersSaved.failed) && <p className="desk-alert warn" role="status">{c.unreadable}</p>}
+      {error !== null && <p className="desk-alert danger" role="alert">{errorMessage(error, language)}</p>}
       {!action && state?.blocked.map((reason) => <p key={reason.code} className="desk-alert warn">{reasonText(reason, language)}</p>)}
       {effect && action && (
         <>
           <h3>{c.whatChanges}</h3>
           <ul className="desk-effects">
             {!effect.known && <li className="danger">{fill(c.effectUnknown, { names: will.map(nameOf).join(", ") })}</li>}
-            {server!.waitsFor?.includes("keys") && <li className="danger">{c.keysToo}</li>}
+            {waitsFor.includes("keys") && <li className="danger">{c.keysToo}</li>}
             {effect.stops.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
             {effect.moves.map((move) => <li key={move.name} className="danger">{fill(c.effectMoves, { ...move, name: nameOf(move.name) })}</li>)}
             {effect.keeps.length > 0 && <li>{effect.stops.length || effect.moves.length ? c.effectKeeps : c.effectKeepsAll}</li>}

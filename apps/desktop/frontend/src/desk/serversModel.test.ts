@@ -166,6 +166,8 @@ test("what waits for the deploy of the server itself does not go through the poo
   assert.deepEqual(act(entry("pending", true, ["keys"]), backend("current")), { id: "deploy", kind: "apply", target: "entry" });
   // A backend that is behind comes first.
   assert.deepEqual(act(entry("pending", true, ["keys"]), backend("pending")), { id: "server.ha-apply", kind: "apply", target: "entry" });
+  // Applying the pool would leave the port of the backend and the keys of the entry waiting, again and again.
+  assert.deepEqual(act(entry("pending", true, ["keys"]), backend("pending", ["ports"])), { id: "deploy", kind: "apply", target: "a", via: { kind: "entryFirst", entry: "a" } });
   // Applying the pool would leave the keys of the entry waiting, and the removed server would never get its turn.
   assert.deepEqual(act(backend("pending"), entry("pending", false, ["keys"])), { id: "deploy", kind: "apply", target: "entry", via: { kind: "entryFirst", entry: "entry" } });
 });

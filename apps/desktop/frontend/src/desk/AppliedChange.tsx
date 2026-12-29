@@ -42,7 +42,7 @@ export function applyText(server: Server, servers: Server[], language: ServerTas
  * The dialog of a change that is saved and then applied to the server. Taking a change back also applies
  * the former settings, unless Core said that every server works again as before.
  */
-export function AppliedChange({ language, servers, server: name = "", profile, was: server, held, panel, onStarted, onClose, onNext, title, go, done, request, ready, saved: savedBefore, waiting = false, restore, certificate, portOwner, instead, children }: ServerTaskProps & {
+export function AppliedChange({ language, servers, server: name = "", profile, was: server, held, panel, onStarted, onClose, onNext, title, go, done, request, ready, saved: savedBefore, waiting = false, comesToo = false, restore, certificate, portOwner, instead, children }: ServerTaskProps & {
   /** The server as it was when the dialog opened. */
   was: Server | undefined;
   title: string;
@@ -57,6 +57,8 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
   saved?: boolean;
   /** The change waits for the deploy of the server itself. */
   waiting?: boolean;
+  /** Other keys, ports or obfuscation waited already. They come with the same deploy, and taking this change back leaves them. */
+  comesToo?: boolean;
   /** The operations that take the saved change back; null when the server can have it already and nothing brings the former state back. */
   restore: () => Promise<ActionRequest[] | null>;
   /** Looks for the certificate before the change. */
@@ -73,6 +75,7 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
   const [saved, setSaved] = useState("");
   const [applied, setApplied] = useState("");
   const [compared, setCompared] = useState(false);
+  const [othersCame, setOthersCame] = useState(false);
   // Servers may have the change although the saved methods are as before.
   const changedBefore = useRef<string[]>([]);
   // A server that was changed from another computer. Core refuses to deploy to it, so it is not among the ones above.
@@ -114,6 +117,7 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
   async function deployBack() {
     changedBefore.current = changed;
     outdatedBefore.current = outdated;
+    if (comesToo && changed.includes(name)) setOthersCame(true);
     setStep("back");
     // Core refuses the whole pool because of one outdated server, but it deploys a server behind the entry alone.
     const alone = outdated && !changed.includes(apply!.target);
@@ -244,7 +248,7 @@ export function AppliedChange({ language, servers, server: name = "", profile, w
       ) : undone ? (
         <>
           <OperationNotes result={{ text: applied }} failed={false} language={language} onDeploy={(target) => onNext("deploy", target)} />
-          <p className={`desk-alert ${outdated ? "warn" : "ok"}`} role="status">{outdated ? fill(c.undoneOutdated, { name: outdated }) : c.undone}</p>
+          <p className={`desk-alert ${outdated || othersCame ? "warn" : "ok"}`} role="status">{outdated ? fill(c.undoneOutdated, { name: outdated }) : othersCame ? c.undoneOthers : c.undone}</p>
         </>
       ) : step === "done" ? (
         <>

@@ -56,7 +56,9 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
     const now = await savedServer(name);
     if (kind === "keys")
       return now.waitsFor?.includes("keys") && now.deploy !== "unknown" ? [{ action: "server.rotate-keys", values: { cancel: "true" }, arguments: [name] }] : null;
-    if (!on && !now.waitsFor?.includes("obfuscation") && running?.some((row) => row.name === HYSTERIA2)) return null;
+    // A password that only waited was never in use, so a new one does the same.
+    const onlyWaited = server?.waitsFor?.includes("obfuscation") && server.deploy !== "unknown";
+    if (!on && !onlyWaited && !now.waitsFor?.includes("obfuscation") && (!running || running.some((row) => row.name === HYSTERIA2))) return null;
     return [{ action: "server.profile.obfuscation", values: {}, arguments: [name, on ? "off" : "on"] }];
   };
 
@@ -118,6 +120,7 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
       ready={notes !== null && (kind !== "port" || !!port)}
       saved={waits}
       waiting
+      comesToo={!!server?.waitsFor?.some((item) => item !== "keys" || !waits)}
       restore={restore}
       portOwner={() => nameOf(kind === "port" ? detail : HYSTERIA2)}
     >
@@ -132,8 +135,8 @@ export function ServerChange({ kind, ...props }: ServerTaskProps & { kind: Serve
               <>
                 {keysToo && <li className="danger">{c.keysToo}</li>}
                 {touched.map((id) => <li key={id} className="danger">{fill(c.effectStops, { name: nameOf(id) })}</li>)}
-                {touched.length > 0 && enabled.length > touched.length && <li>{c.effectKeeps}</li>}
-                {people(updates, pc.linksUpdate, kind === "keys" ? c.untilKeys : c.untilMethod)}
+                {!keysToo && touched.length > 0 && enabled.length > touched.length && <li>{c.effectKeeps}</li>}
+                {people(updates, pc.linksUpdate, kind === "keys" || keysToo ? c.untilKeys : c.untilMethod)}
                 {people(ends, pc.linksEnd)}
                 {!updates && !ends && <li>{c.linksNobody}</li>}
                 {newPort && newPort !== "443/tcp" && <li>{fill(c.effectOpens, { port: newPort })}</li>}

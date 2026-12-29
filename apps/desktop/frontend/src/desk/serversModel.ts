@@ -109,7 +109,9 @@ export interface CardAction {
    * removed link to this server; the entry must stop routing here before this
    * server is deployed without the pool service user. entryBlocks: such an
    * entry cannot be applied (no enabled backend, or disabled), so deploying
-   * this server could cut users who still connect through that entry.
+   * this server could cut users who still connect through that entry. An
+   * entry with new keys also waits for a backend that has settings of its own;
+   * then that backend is the one to apply first.
    * New ports, keys and the obfuscation come only with the deploy of the server
    * itself: applying a pool leaves them waiting.
    */
@@ -131,7 +133,10 @@ export function cardAction(server: Server, servers: Server[]): CardAction | null
     if (!applicable(server)) return null;
     // The entry starts to use a backend only after that backend knows it.
     const ready = (server.backends ?? []).every((link) => !link.enabled || servers.find((item) => item.id === link.serverId)?.deploy === "current");
-    return { id: alone && ready ? "deploy" : "server.ha-apply", kind, target: server.name };
+    if (!alone || ready) return { id: alone ? "deploy" : "server.ha-apply", kind, target: server.name };
+    // Applying the pool would leave this backend as it is, and the entry would wait for it forever.
+    const own = servers.find((item) => item.waitsFor?.length && item.deploy !== "current" && (server.backends ?? []).some((link) => link.enabled && link.serverId === item.id));
+    return own ? { id: "deploy", kind, target: own.name, via: { kind: "entryFirst", entry: own.name } } : { id: "server.ha-apply", kind, target: server.name };
   }
   const entry = servers.find(
     (item) =>
@@ -152,8 +157,10 @@ export function cardAction(server: Server, servers: Server[]): CardAction | null
   if (blocking)
     return { id: null, kind, target: server.name, via: { kind: "entryBlocks", entry: blocking.name } };
   const waiting = unapplied.find(applicable);
-  if (waiting)
-    return { id: cardAction(waiting, servers)!.id, kind, target: waiting.name, via: { kind: "entryFirst", entry: waiting.name } };
+  if (waiting) {
+    const { id, target } = cardAction(waiting, servers)!;
+    return { id, kind, target, via: { kind: "entryFirst", entry: target } };
+  }
   return { id: "deploy", kind, target: server.name };
 }
 

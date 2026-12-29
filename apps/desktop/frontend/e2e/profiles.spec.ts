@@ -511,3 +511,17 @@ test("new keys that wait are named before another change", async ({ page }) => {
   await expect(dialog.getByText("New keys wait for this server", { exact: false })).toBeVisible();
   await expect(dialog.getByText("keep working", { exact: false })).toHaveCount(0);
 });
+
+test("taking a port back does not hide that new keys came with it", async ({ page }) => {
+  let now: Partial<Server> = { deploy: "pending", waitsFor: ["keys"] };
+  await answers(page, { "server.profile.port": [{}], deploy: [failed(), {}] },
+    (items) => withHysteria(items).map((item) => ({ ...item, ...now })));
+  const dialog = await openServer(page);
+  await dialog.getByRole("button", { name: "Change port: Hysteria2" }).click();
+  await dialog.getByLabel("New port").fill("23517");
+  await dialog.getByRole("button", { name: "Change and apply" }).click();
+  now = { deploy: "unknown", waitsFor: [] };
+  await dialog.getByRole("button", { name: "Take the change back" }).click({ timeout: 30_000 });
+  await expect(dialog.getByText("The other changes that waited, such as new keys, are on the server now", { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.getByText("as before.", { exact: false })).toHaveCount(0);
+});

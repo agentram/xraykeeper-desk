@@ -34,6 +34,6 @@ jobs:
           persist-credentials: false
       - name: Install Trivy
         # The version and its checksum are in Core, for all repositories of the project.
-        uses: agentram/xraykeeper/.github/actions/trivy@cd7d16306558270f26575851bf4665235dc9b15b
+        uses: agentram/xraykeeper/.github/actions/trivy@95ec9d4402324a40a569ad937e321877d0b1ecec
       - name: Scan for vulnerabilities, misconfiguration and secrets
         run: trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
